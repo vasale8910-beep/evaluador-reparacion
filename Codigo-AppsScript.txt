@@ -23,7 +23,7 @@ const COLUMNAS = ['Fecha', 'Activo', 'Equipo', 'EquipoId', 'OT', 'Responsable', 
 const HOJA_INV = 'Inventario';
 const COLUMNAS_INV = ['Fecha', 'NumeroMaquina', 'Organizacion', 'CentroTrabajo', 'Equipo', 'EquipoId', 'Modelo',
   'Responsable', 'Estado', 'Dictamen', 'TotalRepuestos', 'ValorReposicion', 'PctReposicion', 'UmbralPct',
-  'Moneda', 'Piezas', 'PiezasJSON', 'Observaciones'];
+  'Moneda', 'Piezas', 'PiezasJSON', 'Observaciones', 'Activo', 'OT', 'Decision'];
 
 function hojaCon_(nombre, columnas, colTexto) {
   const ss = HOJA_ID ? SpreadsheetApp.openById(HOJA_ID) : SpreadsheetApp.getActiveSpreadsheet();
@@ -54,7 +54,8 @@ function doPost(e) {
         new Date(), "'" + num, "'" + String(d.organizacion || ''), d.centro || '', d.equipo || '', d.equipoId || '', d.modelo || '',
         d.responsable || '', d.estado || '', d.dictamen || '', Number(d.total) || 0, Number(d.valorReposicion) || 0,
         d.pct === '' ? '' : Number(d.pct), Number(d.umbral) || 0, d.moneda || 'COP',
-        d.piezas || '', d.piezasJSON || '[]', d.observaciones || ''
+        d.piezas || '', d.piezasJSON || '[]', d.observaciones || '',
+        d.activo ? "'" + d.activo : '', d.ot ? "'" + d.ot : '', d.decision || ''
       ]);
       return json_({ ok: true });
     }
@@ -80,7 +81,8 @@ function doGet(e) {
       fecha: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
       numero: String(r[1]).replace(/^'/, ''), organizacion: org_(r[2]), centro: r[3], equipo: r[4], equipoId: r[5], modelo: r[6],
       responsable: r[7], estado: r[8], dictamen: r[9], total: r[10], valorReposicion: r[11], pct: r[12], umbral: r[13],
-      moneda: r[14], piezas: r[15], piezasJSON: r[16], observaciones: r[17]
+      moneda: r[14], piezas: r[15], piezasJSON: r[16], observaciones: r[17],
+      activo: String(r[18] || '').replace(/^'/, ''), ot: String(r[19] || '').replace(/^'/, ''), decision: r[20] || ''
     }));
     return json_({ ok: true, version: VERSION, inventario: true, rows: rows });
   }
