@@ -1349,8 +1349,8 @@
      "cantidad": 1,
      "cantidadPorModelo": null,
      "precio": 25538.3875,
-     "x": null,
-     "y": null
+     "x": 48.54,
+     "y": 23.69
     },
     {
      "id": "e18yypm8",
@@ -1360,8 +1360,8 @@
      "cantidad": 1,
      "cantidadPorModelo": null,
      "precio": 5800.13,
-     "x": null,
-     "y": null
+     "x": 59.27,
+     "y": 42.63
     },
     {
      "id": "ns5rb14e",
@@ -1386,17 +1386,6 @@
      "y": 31.63
     },
     {
-     "id": "7arsdvc3",
-     "plano": "10",
-     "nombre": "RESORTE RNP RN-S58F-36N No10 [RN-S83FX][ROP1]",
-     "codigo": "1601000008",
-     "cantidad": 1,
-     "cantidadPorModelo": null,
-     "precio": 25538.39,
-     "x": 48.47,
-     "y": 23.56
-    },
-    {
      "id": "4ug6jkj0",
      "plano": "37",
      "nombre": "RESORTE RNP RN-72-ES S83039 No37 [RN-S83FX][ROP1]",
@@ -1404,19 +1393,8 @@
      "cantidad": 1,
      "cantidadPorModelo": null,
      "precio": 4926,
-     "x": null,
-     "y": null
-    },
-    {
-     "id": "gr4x9nfd",
-     "plano": "44",
-     "nombre": "EMPAQUE RNP RN-D83-40 No44 [RN-S83FX][ROP2]",
-     "codigo": "1601000039",
-     "cantidad": 1,
-     "cantidadPorModelo": null,
-     "precio": 8875,
-     "x": null,
-     "y": null
+     "x": 57.42,
+     "y": 35.56
     },
     {
      "id": "lxsj9l3g",
@@ -1426,8 +1404,8 @@
      "cantidad": 1,
      "cantidadPorModelo": null,
      "precio": 8362.36,
-     "x": null,
-     "y": null
+     "x": 95.52,
+     "y": 35.84
     },
     {
      "id": "dspby112",
@@ -1437,8 +1415,8 @@
      "cantidad": 1,
      "cantidadPorModelo": null,
      "precio": 2514.47,
-     "x": null,
-     "y": null
+     "x": 78.21,
+     "y": 23.23
     },
     {
      "id": "r57nt5bm",
@@ -1448,8 +1426,8 @@
      "cantidad": 1,
      "cantidadPorModelo": null,
      "precio": 127227.27,
-     "x": null,
-     "y": null
+     "x": 70.05,
+     "y": 20.76
     },
     {
      "id": "wy40ryij",
@@ -1518,17 +1496,6 @@
      "y": 34.75
     },
     {
-     "id": "icd5vmxw",
-     "plano": "44",
-     "nombre": "EMPAQUE RNP RN-D83-40 No44 [RN-S83FX][ROP2]",
-     "codigo": "1601000039",
-     "cantidad": 1,
-     "cantidadPorModelo": null,
-     "precio": 8875,
-     "x": 85.69,
-     "y": 33.95
-    },
-    {
      "id": "g3c4yik9",
      "plano": "45",
      "nombre": "O-RING RNP RN-OR-18 No45 [RN-S83FX][ROP1]",
@@ -1571,6 +1538,28 @@
      "precio": 9997,
      "x": 38.38,
      "y": 24.8
+    },
+    {
+     "id": "xs6mnmbi",
+     "plano": "40",
+     "nombre": "ARANDELA RNP RN-1739-A No40 [RN-S83FX][ROP1]",
+     "codigo": "1601000087",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 1852,
+     "x": 65.77,
+     "y": 40.9
+    },
+    {
+     "id": "t7s589px",
+     "plano": "44",
+     "nombre": "EMPAQUE RNP RN-D83-40 No44 [RN-S83FX][ROP2]",
+     "codigo": "1601000039",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 8511,
+     "x": 85.64,
+     "y": 33.9
     }
    ]
   }
