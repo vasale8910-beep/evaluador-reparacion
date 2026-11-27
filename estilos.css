@@ -190,3 +190,37 @@ td.cchk{width:1%;padding-left:6px}
 tr.part:hover .chk{border-color:var(--bad)}
 tr.part.on .chk{background:var(--bad);border-color:var(--bad)}
 @media (max-width:600px){td.ccost{font-size:13px}.psub.one{font-size:11px}.pname.one{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}}
+/* ===== Rediseño app: encabezado, plano grande, dictamen al lado, burbuja ===== */
+body.app .wrap{max-width:1840px}
+.apphead{background:var(--accent);color:var(--accent-fg);border:0;border-radius:12px;padding:16px 20px;margin-top:16px;align-items:center}
+.apphead .brand{display:flex;align-items:center;gap:14px;min-width:0}
+.apphead .brand img{width:44px;height:44px;border-radius:10px;background:#fff;flex:none}
+.apphead h1{color:inherit}
+.apphead p{color:inherit!important;opacity:.82}
+.eqcard{display:flex;flex-direction:column;gap:3px;min-width:min(320px,100%);font-size:11px;text-transform:uppercase;letter-spacing:.08em;opacity:.95}
+.eqcard select{background:rgba(255,255,255,.14);color:inherit;border:1px solid rgba(255,255,255,.4);font-size:16px;font-weight:600;min-height:44px;max-width:none}
+.eqcard select option{color:#1b2329;background:#fff}
+.appgrid{display:grid;gap:20px;align-items:start;grid-template-columns:minmax(0,1fr) 400px;grid-template-areas:"plano side" "parts more"}
+.a-plano{grid-area:plano}.a-parts{grid-area:parts}.a-side{grid-area:side}.a-more{grid-area:more}
+@media (min-width:901px){.a-side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
+@media (max-width:1150px) and (min-width:901px){.appgrid{grid-template-columns:minmax(0,1fr) 340px}}
+@media (max-width:900px){.appgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"plano" "parts" "side" "more"}.apphead h1{font-size:24px}.apphead p{display:none}.eqcard{width:100%}}
+body.app .stage{max-height:calc(100vh - 150px)}
+body.app .canvas{margin:0 auto}
+.margin{display:flex;justify-content:space-between;align-items:baseline;gap:10px;padding:10px 12px;border-radius:8px;background:var(--surface);border:1px solid var(--line);font-size:14px}
+.margin b{font-size:18px;font-weight:600}
+.margin.ok b{color:var(--ok)}.margin.warn b{color:var(--warn)}.margin.bad b{color:var(--bad)}
+.stagewrap{position:relative}
+.bub{position:absolute;width:250px;z-index:8;background:var(--surface);color:var(--fg);border:1px solid var(--line);border-radius:10px;padding:10px 12px;box-shadow:0 6px 22px rgba(10,20,30,.28);cursor:default}
+.bub.docked{position:static;width:auto;margin-top:10px;box-shadow:none;border-color:var(--accent)}
+.bub-h{display:flex;align-items:center;gap:8px}
+.bub-h b{flex:1;min-width:0;font-size:14px;line-height:1.25}
+.bub-h .badge{border-color:var(--line);flex:none}
+.bub-h .badge.on{background:var(--bad);color:#fff;border-color:var(--bad)}
+.bub-x{border:0;background:none;font-size:20px;line-height:1;color:var(--muted);cursor:pointer;padding:0 2px}
+.bub-s{font-size:12px;color:var(--muted);margin:4px 0 2px}
+.bub-c{font-size:17px;font-weight:600;margin-bottom:8px}
+.bub-t{width:100%;min-height:38px;border-radius:6px;border:1.5px solid var(--bad);background:transparent;color:var(--bad);font-weight:600;cursor:pointer}
+.bub-t.on{background:var(--bad);color:#fff}
+@keyframes pinflash{0%,100%{box-shadow:0 0 0 0 rgba(240,168,28,0)}30%,70%{box-shadow:0 0 0 8px rgba(240,168,28,.85)}}
+.pin.flash{animation:pinflash 1.2s ease-in-out;z-index:5}
