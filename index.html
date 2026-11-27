@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="estilos.css?v=5">
 </head>
 <body class="app">
 <div class="wrap">
@@ -78,8 +78,7 @@
         <div class="notice" id="invOff" style="margin:0" hidden>Falta conectar la hoja de Google del inventario. El administrador la activa desde el editor.</div>
         <div class="row">
           <label class="f">N° de máquina<input type="text" id="iNum" inputmode="numeric" maxlength="4" placeholder="Ej.: 0427" autocomplete="off"></label>
-          <label class="f">Organización<select id="iOrg"></select></label>
-          <label class="f" style="grid-column:1/-1">Centro de trabajo / mina<select id="iCentro"></select></label>
+          <label class="f">Organización / mina<select id="iOrg"></select></label>
           <label class="f">Responsable<input type="text" id="iResp" autocomplete="name"></label>
           <label class="f">Estado<select id="iEstado"><option>Operativa</option><option>En reparación</option><option>Fuera de servicio</option></select></label>
           <label class="f" style="grid-column:1/-1">Observaciones<textarea id="iObs" rows="2"></textarea></label>
@@ -95,8 +94,7 @@
         <h2>Informe de inventario</h2>
         <p class="hint" style="margin:0">Reúne las máquinas registradas por todos los usuarios. Se abre listo para imprimir o guardar como PDF.</p>
         <div class="row">
-          <label class="f">Organización<select id="pOrg"></select></label>
-          <label class="f">Centro de trabajo<select id="pCentro"></select></label>
+          <label class="f" style="grid-column:1/-1">Organización / mina<select id="pOrg"></select></label>
           <label class="f">Desde<input type="date" id="pDesde"></label>
           <label class="f">Hasta<input type="date" id="pHasta"></label>
         </div>
@@ -147,6 +145,6 @@
 </div>
 <div class="dock" id="dock"></div>
 <div id="report" hidden></div>
-<script src="app.js"></script>
+<script src="app.js?v=5"></script>
 </body>
 </html>
