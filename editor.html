@@ -18,6 +18,8 @@
 .pin.a-np{background:var(--warn);color:#fff}
 textarea{font-family:var(--f-mono);font-size:12.5px}
 .result{font-size:13px;white-space:pre-wrap;background:var(--sunk);padding:10px;border-radius:6px;max-height:220px;overflow:auto}
+.notice.place{background:#e6f0fb;color:#1d4f8a}
+.pin.placing-src{outline:3px solid #1d4f8a;outline-offset:2px}
 </style>
 </head>
 <body>
@@ -58,8 +60,9 @@ textarea{font-family:var(--f-mono);font-size:12.5px}
           <button class="btn" id="btnMark">Marcar piezas</button>
           <span class="zoom"><button class="btn sm" id="zOut" aria-label="Alejar">−</button><span class="num" id="zLbl">100%</span><button class="btn sm" id="zIn" aria-label="Acercar">+</button></span>
         </div>
-        <p class="hint" style="margin:0">Con «Marcar piezas» activo, toca el plano donde está la pieza. Toca un número para editarla.</p>
+        <p class="hint" style="margin:0">Con «Marcar piezas» activo, toca el plano donde está la pieza. Toca un número para editarla. Una pieza agregada desde la lista también se puede marcar con «Marcar en el plano».</p>
         <div class="notice" id="imgNotice" hidden></div>
+        <div class="notice place" id="placeBar" hidden></div>
         <div class="stage" id="stage"></div>
         <div class="legend">
           <span><i style="background:#5f6b74"></i>Con precio</span>
@@ -75,7 +78,7 @@ textarea{font-family:var(--f-mono);font-size:12.5px}
             <tbody id="partRows"></tbody>
           </table>
         </div>
-        <div><button class="btn sm" id="btnAddNoPin">+ Agregar pieza sin marcar en el plano</button></div>
+        <div><button class="btn sm" id="btnAddNoPin">+ Agregar pieza</button></div>
       </section>
     </div>
 
@@ -143,7 +146,7 @@ function n(v){const x=parseFloat(v);return isFinite(x)?x:0}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 function money(v,cur){try{return new Intl.NumberFormat('es-CO',{style:'currency',currency:cur||'COP',maximumFractionDigits:2}).format(v)}catch(e){return String(v)}}
 const ls={get(k){try{const r=localStorage.getItem(k);return r?JSON.parse(r):null}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}catch(e){return false}},del(k){try{localStorage.removeItem(k)}catch(e){}}};
-let ORIG=null,D=null,cur=null,dirty=false,marking=false,zoom=1;
+let ORIG=null,D=null,cur=null,dirty=false,marking=false,zoom=1,placing=null;
 const imgPreview={}; // id equipo -> {url,name}
 const eq=()=>D.equipos.find(e=>e.id===cur)||D.equipos[0];
 const modelOf=e=>e.modelos?e.modelo:null;
@@ -165,10 +168,14 @@ function renderInfo(){
   if(document.activeElement!==$('hURL'))$('hURL').value=D.historialURL||'';
   if(e.modelos)$('eqModel').innerHTML=e.modelos.map(x=>`<option ${x===e.modelo?'selected':''}>${esc(x)}</option>`).join('');
 }
+function hasPlan(e){return !!(e.plano||imgPreview[e.id])}
 function imgSrc(e){return imgPreview[e.id]?imgPreview[e.id].url:e.plano}
 function renderStage(){
   const e=eq(),st=$('stage');
-  st.classList.toggle('marking',marking);
+  st.classList.toggle('marking',marking||!!placing);
+  const pp=placing&&e.piezas.find(p=>p.id===placing);
+  $('placeBar').hidden=!pp;
+  if(pp)$('placeBar').innerHTML=`Toca el plano donde está <b>${esc((pp.plano?pp.plano+' · ':'')+(pp.nombre||'la pieza'))}</b>. <button class="btn sm" id="btnPlaceCancel">Cancelar</button>`;
   $('btnMark').classList.toggle('on',marking);
   $('btnMark').textContent=marking?'Marcando… (toca para terminar)':'Marcar piezas';
   $('zLbl').textContent=Math.round(zoom*100)+'%';
@@ -176,7 +183,7 @@ function renderStage(){
   $('imgNotice').hidden=!ip;
   if(ip)$('imgNotice').innerHTML=`Plano nuevo: sube también <b>${esc(ip.name)}</b> a GitHub junto con equipos.json. <button class="btn sm" id="btnImgDl">Descargar plano</button>`;
   if(!e.plano&&!ip){st.innerHTML='<div class="empty-stage">Sin plano. Usa «Cambiar plano» para subir una foto o dibujo del equipo.</div>';return}
-  const pins=e.piezas.filter(p=>inModel(p,e)&&p.x!=null).map(p=>`<button class="pin ${n(p.precio)>0?'a-ok':'a-np'}" style="left:${n(p.x)}%;top:${n(p.y)}%" data-id="${esc(p.id)}">${esc(p.plano||'•')}</button>`).join('');
+  const pins=e.piezas.filter(p=>inModel(p,e)&&p.x!=null).map(p=>`<button class="pin ${n(p.precio)>0?'a-ok':'a-np'}${p.id===placing?' placing-src':''}" style="left:${n(p.x)}%;top:${n(p.y)}%" data-id="${esc(p.id)}">${esc(p.plano||'•')}</button>`).join('');
   st.innerHTML=`<div class="canvas" style="width:${zoom*100}%"><img src="${esc(imgSrc(e))}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.getAttribute('src').split('/').pop()}" alt="Plano" draggable="false">${pins}</div>`;
 }
 function renderParts(){
@@ -185,7 +192,7 @@ function renderParts(){
   $('partCount').textContent=`${priced} con precio de ${vis.length}`;
   $('partRows').innerHTML=vis.length?vis.map(p=>`<tr class="part" data-id="${esc(p.id)}">
     <td><span class="badge" style="border-color:var(--line)">${esc(p.plano||'·')}</span></td>
-    <td><div class="pname">${esc(p.nombre||'Sin nombre')}</div><div class="psub">Cant. ${qtyOf(p,e)}${p.codigo?' · '+esc(p.codigo):''}</div></td>
+    <td><div class="pname">${esc(p.nombre||'Sin nombre')}</div><div class="psub">Cant. ${qtyOf(p,e)}${p.codigo?' · '+esc(p.codigo):''}${p.x==null&&hasPlan(e)?' <span class="chip noprice">Sin marcar</span>':''}</div></td>
     <td class="r num">${n(p.precio)>0?money(n(p.precio),e.moneda):'<span class="chip noprice">Sin precio</span>'}</td></tr>`).join('')
     :'<tr><td colspan="3" class="muted" style="padding:18px 6px">Sin piezas. Activa «Marcar piezas» y toca el plano.</td></tr>';
 }
@@ -201,6 +208,7 @@ function openSheet(p,isNew){
     <div class="row"><label class="f">Cantidad${m&&p.cantidadPorModelo?' (modelo '+esc(m)+')':''}<input type="number" id="pQty" min="0" step="any" value="${qtyOf(p,e)}"></label>
     <label class="f">Precio unitario<input type="number" id="pPrice" min="0" step="any" value="${n(p.precio)||''}"></label></div>
     <p class="hint" style="margin:0">Sin precio, la pieza no aparece en la app.</p>
+    ${hasPlan(e)?`<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button type="button" class="btn sm" id="pPlace">📍 ${p.x==null?'Marcar en el plano':'Mover en el plano'}</button>${p.x!=null?'<button type="button" class="btn sm" id="pUnplace">Quitar del plano</button>':'<span class="hint">Sin marcar en el plano</span>'}</div>`:''}
     <div id="pDelC" class="confirm" hidden><span>¿Eliminar esta pieza?</span><button type="button" class="btn sm danger" id="pDelY">Eliminar</button><button type="button" class="btn sm" id="pDelN">No</button></div>
     <div class="sheet-actions"><div>${isNew?'':'<button type="button" class="btn danger" id="pDel">Eliminar</button>'}</div>
     <div style="display:flex;gap:8px"><button type="button" class="btn" id="pCancel">Cancelar</button><button type="submit" class="btn primary">Guardar</button></div></div>
@@ -209,12 +217,19 @@ function openSheet(p,isNew){
   $('pCancel').onclick=close;$('sheetBg').addEventListener('click',ev=>{if(ev.target.id==='sheetBg')close()});
   if(!isNew){$('pDel').onclick=()=>{$('pDelC').hidden=false};$('pDelN').onclick=()=>{$('pDelC').hidden=true};
     $('pDelY').onclick=()=>{e.piezas=e.piezas.filter(x=>x!==p);changed();close();renderStage();renderParts()}}
-  $('sheetForm').addEventListener('submit',ev=>{ev.preventDefault();
+  const apply=()=>{
     const q=n($('pQty').value);
     if(m&&p.cantidadPorModelo)p.cantidadPorModelo[m]=q;else p.cantidad=q;
     Object.assign(p,{plano:$('pTag').value.trim(),codigo:$('pCode').value.trim(),nombre:$('pName').value.trim(),precio:n($('pPrice').value)});
-    if(isNew)e.piezas.push(p);
-    changed();close();renderStage();renderParts()});
+    if(isNew&&!e.piezas.includes(p))e.piezas.push(p)};
+  $('sheetForm').addEventListener('submit',ev=>{ev.preventDefault();
+    apply();changed();close();renderStage();renderParts()});
+  if($('pPlace'))$('pPlace').onclick=()=>{
+    if(!$('sheetForm').reportValidity())return;
+    apply();changed();close();marking=false;placing=p.id;renderStage();renderParts();
+    $('stage').scrollIntoView({behavior:'smooth',block:'center'});
+    toast('Toca el plano donde está la pieza.')};
+  if($('pUnplace'))$('pUnplace').onclick=()=>{apply();p.x=null;p.y=null;changed();close();renderStage();renderParts();toast('Pieza quitada del plano.')};
   setTimeout(()=>$(isNew?'pTag':'pPrice').focus(),30);
 }
 const newPart=(x,y)=>({id:uid(),plano:'',nombre:'',codigo:'',cantidad:1,cantidadPorModelo:null,precio:0,x,y});
@@ -223,7 +238,9 @@ function download(name,blob){const a=document.createElement('a');a.href=URL.crea
 function slug(s){return String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'')||'equipo'}
 
 /* Eventos */
-$('eqSelect').onchange=ev=>{cur=ev.target.value;marking=false;renderAll()};
+$('eqSelect').onchange=ev=>{cur=ev.target.value;marking=false;placing=null;renderAll()};
+$('placeBar').addEventListener('click',ev=>{if(ev.target.id==='btnPlaceCancel'){placing=null;renderStage()}});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&placing){placing=null;renderStage()}});
 $('eqModel').onchange=ev=>{eq().modelo=ev.target.value;changed();renderStage();renderParts()};
 const fmap={eqName:'nombre',eqLoc:'ubicacion',eqCur:'moneda',eqNew:'valorReposicion',eqTh:'umbral'};
 for(const [id,k] of Object.entries(fmap))$(id).addEventListener('input',()=>{const el=$(id);eq()[k]=el.type==='number'?n(el.value):el.value;changed();if(k==='nombre')renderSelect();if(k==='moneda')renderParts()});
@@ -253,11 +270,17 @@ $('btnTest').onclick=async()=>{const u=$('hURL').value.trim();if(!u){$('testMsg'
   catch(e){$('testMsg').textContent='No responde. Revisa que la implementación tenga acceso «Cualquier usuario».'}};
 $('zIn').onclick=()=>{zoom=Math.min(3,zoom+0.5);renderStage()};
 $('zOut').onclick=()=>{zoom=Math.max(1,zoom-0.5);renderStage()};
-$('btnMark').onclick=()=>{if(!eq().plano&&!imgPreview[eq().id]){toast('Primero sube un plano.');return}marking=!marking;renderStage()};
+$('btnMark').onclick=()=>{if(!eq().plano&&!imgPreview[eq().id]){toast('Primero sube un plano.');return}marking=!marking;placing=null;renderStage()};
 $('btnAddNoPin').onclick=()=>openSheet(newPart(null,null),true);
 $('stage').addEventListener('click',ev=>{
   if(ev.target.id==='btnImgDl'){const ip=imgPreview[eq().id];download(ip.name,ip.blob);return}
-  const pin=ev.target.closest('.pin'),e=eq();
+  const e=eq();
+  if(ev.target.id==='btnPlaceCancel'){placing=null;renderStage();return}
+  if(placing){const img=$('stage').querySelector('img');const p=e.piezas.find(x=>x.id===placing);if(!img||!p){placing=null;renderStage();return}
+    const r=img.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*100,y=(ev.clientY-r.top)/r.height*100;
+    if(x<0||x>100||y<0||y>100)return;
+    p.x=+x.toFixed(2);p.y=+y.toFixed(2);placing=null;changed();renderStage();renderParts();toast('Pieza marcada en el plano.');return}
+  const pin=ev.target.closest('.pin');
   if(pin){openSheet(e.piezas.find(p=>p.id===pin.dataset.id),false);return}
   if(!marking)return;const img=$('stage').querySelector('img');if(!img)return;
   const r=img.getBoundingClientRect(),x=(ev.clientX-r.left)/r.width*100,y=(ev.clientY-r.top)/r.height*100;
