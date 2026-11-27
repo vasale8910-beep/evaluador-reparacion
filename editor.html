@@ -121,7 +121,7 @@ textarea{font-family:var(--f-mono);font-size:12.5px}
 
       <section class="panel">
         <h2>Organizaciones</h2>
-        <p class="hint" style="margin:0">Una por línea. Aparecen al registrar una máquina en el inventario.</p>
+        <p class="hint" style="margin:0">Una por línea: código, un guion y la mina. Ej.: <b>02 - Mina Silencio</b>. Aparecen al registrar una máquina en el inventario.</p>
         <textarea id="orgsTxt" rows="3"></textarea>
       </section>
     </div>
@@ -180,7 +180,7 @@ function renderInfo(){
   $('modelWrap').hidden=!e.modelos;
   renderAct();
   if(document.activeElement!==$('centrosTxt'))$('centrosTxt').value=centros().join('\n');
-  if(document.activeElement!==$('orgsTxt'))$('orgsTxt').value=((Array.isArray(D.organizaciones)&&D.organizaciones.length)?D.organizaciones:['ORG_05']).join('\n');
+  if(document.activeElement!==$('orgsTxt'))$('orgsTxt').value=((Array.isArray(D.organizaciones)&&D.organizaciones.length)?D.organizaciones:['02 - Mina Silencio','04 - Mina Providencia','05 - Mina Sandra K']).join('\n');
   if(document.activeElement!==$('hURL'))$('hURL').value=D.historialURL||'';
   if(e.modelos)$('eqModel').innerHTML=e.modelos.map(x=>`<option ${x===e.modelo?'selected':''}>${esc(x)}</option>`).join('');
 }
