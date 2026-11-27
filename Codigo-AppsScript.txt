@@ -7,6 +7,15 @@
 
 const VERSION = 3;
 
+// ID de la hoja de Google (está en su dirección: /spreadsheets/d/ESTE_ID/edit). Déjalo vacío si el código está dentro de la hoja.
+const HOJA_ID = '1kjyIgesFPYBWdG_5n-HAT1mSyIyMN_VOtFHz4lI54Gk';
+
+/* Ejecuta esta función una vez desde el editor (botón Ejecutar) para dar permisos y crear las pestañas. */
+function configurar() {
+  hoja_();
+  hojaInv_();
+}
+
 const HOJA = 'Historial';
 const COLUMNAS = ['Fecha', 'Activo', 'Equipo', 'EquipoId', 'OT', 'Responsable', 'Decision',
   'Dictamen', 'TotalRepuestos', 'ValorReposicion', 'PctReposicion', 'UmbralPct', 'Piezas', 'Observaciones', 'CentroTrabajo'];
@@ -17,7 +26,7 @@ const COLUMNAS_INV = ['Fecha', 'NumeroMaquina', 'Organizacion', 'CentroTrabajo',
   'Moneda', 'Piezas', 'PiezasJSON', 'Observaciones'];
 
 function hojaCon_(nombre, columnas, colTexto) {
-  const ss = SpreadsheetApp.getActiveSpreadsheet();
+  const ss = HOJA_ID ? SpreadsheetApp.openById(HOJA_ID) : SpreadsheetApp.getActiveSpreadsheet();
   let sh = ss.getSheetByName(nombre);
   if (!sh) {
     sh = ss.insertSheet(nombre);
@@ -42,7 +51,7 @@ function doPost(e) {
       const num = String(d.numero || '').trim();
       if (!/^\d{4}$/.test(num)) return json_({ ok: false, error: 'El número de máquina debe tener 4 dígitos' });
       hojaInv_().appendRow([
-        new Date(), "'" + num, d.organizacion || '', d.centro || '', d.equipo || '', d.equipoId || '', d.modelo || '',
+        new Date(), "'" + num, "'" + String(d.organizacion || ''), d.centro || '', d.equipo || '', d.equipoId || '', d.modelo || '',
         d.responsable || '', d.estado || '', d.dictamen || '', Number(d.total) || 0, Number(d.valorReposicion) || 0,
         d.pct === '' ? '' : Number(d.pct), Number(d.umbral) || 0, d.moneda || 'COP',
         d.piezas || '', d.piezasJSON || '[]', d.observaciones || ''
@@ -69,7 +78,7 @@ function doGet(e) {
     v.shift();
     const rows = v.filter(r => String(r[1]).trim()).map(r => ({
       fecha: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
-      numero: String(r[1]).replace(/^'/, ''), organizacion: r[2], centro: r[3], equipo: r[4], equipoId: r[5], modelo: r[6],
+      numero: String(r[1]).replace(/^'/, ''), organizacion: org_(r[2]), centro: r[3], equipo: r[4], equipoId: r[5], modelo: r[6],
       responsable: r[7], estado: r[8], dictamen: r[9], total: r[10], valorReposicion: r[11], pct: r[12], umbral: r[13],
       moneda: r[14], piezas: r[15], piezasJSON: r[16], observaciones: r[17]
     }));
@@ -87,6 +96,12 @@ function doGet(e) {
   const activo = String(p.activo || '').trim().toUpperCase();
   const rows = filas.filter(r => String(r[1]).trim().toUpperCase() === activo).map(map).reverse();
   return json_({ ok: true, version: VERSION, rows: rows });
+}
+
+/* Códigos de organización como texto de 2 dígitos (04, no 4) */
+function org_(v) {
+  const o = String(v).replace(/^'/, '').trim();
+  return /^\d$/.test(o) ? '0' + o : o;
 }
 
 function json_(o) {
