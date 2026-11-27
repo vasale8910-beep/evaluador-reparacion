@@ -1496,28 +1496,6 @@
      "y": 34.75
     },
     {
-     "id": "g3c4yik9",
-     "plano": "45",
-     "nombre": "O-RING RNP RN-OR-18 No45 [RN-S83FX][ROP1]",
-     "codigo": "1601000040",
-     "cantidad": 1,
-     "cantidadPorModelo": null,
-     "precio": 2229,
-     "x": 94.39,
-     "y": 42.54
-    },
-    {
-     "id": "vw6ff5hm",
-     "plano": "49",
-     "nombre": "RESORTE RNP RN-D83N-43 No49 [RN-S83FX][ROP1]",
-     "codigo": "1601000044",
-     "cantidad": 1,
-     "cantidadPorModelo": null,
-     "precio": 8362,
-     "x": 95.57,
-     "y": 35.68
-    },
-    {
      "id": "lgmo384o",
      "plano": "7",
      "nombre": "TUERCA RNP RN-S58-3N/83097 No7 [RN-S83FX][ROP1]",
