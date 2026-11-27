@@ -1,32 +1,54 @@
-/* Historial de reparaciones – Evaluador de Reparación
+/* Evaluador de Reparación – Historial de reparaciones e Inventario de máquinas (versión 3)
    Pega TODO este texto en Apps Script (Extensiones → Apps Script) de tu hoja de Google,
    reemplazando lo que haya. Luego: Implementar → Nueva implementación → Aplicación web,
-   Ejecutar como: Yo · Quién tiene acceso: Cualquier usuario. */
+   Ejecutar como: Yo · Quién tiene acceso: Cualquier usuario.
+   Si ya estaba implementado: Implementar → Gestionar implementaciones → lápiz →
+   Versión: Nueva versión → Implementar (la URL no cambia). */
+
+const VERSION = 3;
 
 const HOJA = 'Historial';
 const COLUMNAS = ['Fecha', 'Activo', 'Equipo', 'EquipoId', 'OT', 'Responsable', 'Decision',
   'Dictamen', 'TotalRepuestos', 'ValorReposicion', 'PctReposicion', 'UmbralPct', 'Piezas', 'Observaciones', 'CentroTrabajo'];
 
-function hoja_() {
+const HOJA_INV = 'Inventario';
+const COLUMNAS_INV = ['Fecha', 'NumeroMaquina', 'Organizacion', 'CentroTrabajo', 'Equipo', 'EquipoId', 'Modelo',
+  'Responsable', 'Estado', 'Dictamen', 'TotalRepuestos', 'ValorReposicion', 'PctReposicion', 'UmbralPct',
+  'Moneda', 'Piezas', 'PiezasJSON', 'Observaciones'];
+
+function hojaCon_(nombre, columnas, colTexto) {
   const ss = SpreadsheetApp.getActiveSpreadsheet();
-  let sh = ss.getSheetByName(HOJA);
+  let sh = ss.getSheetByName(nombre);
   if (!sh) {
-    sh = ss.insertSheet(HOJA);
-    sh.appendRow(COLUMNAS);
+    sh = ss.insertSheet(nombre);
+    sh.appendRow(columnas);
     sh.setFrozenRows(1);
-    sh.getRange('B:B').setNumberFormat('@'); // número de activo como texto
+    sh.getRange(colTexto + ':' + colTexto).setNumberFormat('@'); // números como texto (conserva ceros a la izquierda)
   }
-  if (sh.getRange(1, COLUMNAS.length).getValue() !== COLUMNAS[COLUMNAS.length - 1]) {
-    sh.getRange(1, 1, 1, COLUMNAS.length).setValues([COLUMNAS]);
+  if (sh.getRange(1, columnas.length).getValue() !== columnas[columnas.length - 1]) {
+    sh.getRange(1, 1, 1, columnas.length).setValues([columnas]);
   }
   return sh;
 }
+const hoja_ = () => hojaCon_(HOJA, COLUMNAS, 'B');
+const hojaInv_ = () => hojaCon_(HOJA_INV, COLUMNAS_INV, 'B');
 
 function doPost(e) {
   const lock = LockService.getScriptLock();
   lock.waitLock(20000);
   try {
     const d = JSON.parse(e.postData.contents);
+    if (d.tipo === 'inventario') {
+      const num = String(d.numero || '').trim();
+      if (!/^\d{4}$/.test(num)) return json_({ ok: false, error: 'El número de máquina debe tener 4 dígitos' });
+      hojaInv_().appendRow([
+        new Date(), "'" + num, d.organizacion || '', d.centro || '', d.equipo || '', d.equipoId || '', d.modelo || '',
+        d.responsable || '', d.estado || '', d.dictamen || '', Number(d.total) || 0, Number(d.valorReposicion) || 0,
+        d.pct === '' ? '' : Number(d.pct), Number(d.umbral) || 0, d.moneda || 'COP',
+        d.piezas || '', d.piezasJSON || '[]', d.observaciones || ''
+      ]);
+      return json_({ ok: true });
+    }
     const activo = String(d.activo || '').trim().toUpperCase();
     if (!activo) return json_({ ok: false, error: 'Falta el número de activo' });
     hoja_().appendRow([
@@ -41,18 +63,30 @@ function doPost(e) {
 }
 
 function doGet(e) {
-  const activo = String((e.parameter || {}).activo || '').trim().toUpperCase();
-  const valores = hoja_().getDataRange().getValues();
-  valores.shift();
-  const filas = valores
-    .filter(r => String(r[1]).trim().toUpperCase() === activo)
-    .map(r => ({
+  const p = e.parameter || {};
+  if (p.inventario) {
+    const v = hojaInv_().getDataRange().getValues();
+    v.shift();
+    const rows = v.filter(r => String(r[1]).trim()).map(r => ({
       fecha: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
-      activo: String(r[1]), equipo: r[2], ot: String(r[4]), responsable: r[5], decision: r[6],
-      dictamen: r[7], total: r[8], pct: r[10], piezas: r[12], observaciones: r[13], centro: r[14] || ''
-    }))
-    .reverse();
-  return json_({ ok: true, rows: filas });
+      numero: String(r[1]).replace(/^'/, ''), organizacion: r[2], centro: r[3], equipo: r[4], equipoId: r[5], modelo: r[6],
+      responsable: r[7], estado: r[8], dictamen: r[9], total: r[10], valorReposicion: r[11], pct: r[12], umbral: r[13],
+      moneda: r[14], piezas: r[15], piezasJSON: r[16], observaciones: r[17]
+    }));
+    return json_({ ok: true, version: VERSION, inventario: true, rows: rows });
+  }
+  const filas = hoja_().getDataRange().getValues();
+  filas.shift();
+  const map = r => ({
+    fecha: r[0] instanceof Date ? r[0].toISOString() : String(r[0]),
+    activo: String(r[1]), equipo: r[2], equipoId: r[3], ot: String(r[4]), responsable: r[5], decision: r[6],
+    dictamen: r[7], total: r[8], valorReposicion: r[9], pct: r[10], umbral: r[11], piezas: r[12],
+    observaciones: r[13], centro: r[14] || ''
+  });
+  if (p.todos) return json_({ ok: true, version: VERSION, rows: filas.map(map) });
+  const activo = String(p.activo || '').trim().toUpperCase();
+  const rows = filas.filter(r => String(r[1]).trim().toUpperCase() === activo).map(map).reverse();
+  return json_({ ok: true, version: VERSION, rows: rows });
 }
 
 function json_(o) {
