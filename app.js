@@ -195,16 +195,18 @@ async function loadHist(){
 }
 $('btnSave').onclick=saveHist;
 /* ---------- Inventario de máquinas (Google Sheets vía Apps Script, pestaña «Inventario») ---------- */
-const ORGS=()=>(Array.isArray(DATA.organizaciones)&&DATA.organizaciones.length)?DATA.organizaciones:['ORG_05'];
+/* Cada organización es una mina: «02 - Mina Silencio» → código 02, mina Mina Silencio */
+const ORG_DEF=['02 - Mina Silencio','04 - Mina Providencia','05 - Mina Sandra K'];
+const ORGS=()=>((Array.isArray(DATA.organizaciones)&&DATA.organizaciones.length)?DATA.organizaciones:ORG_DEF).map(t=>{const m=String(t).match(/^\s*([^-–·]+?)\s*[-–·]\s*(.+)$/);
+  return m?{code:m[1].trim(),name:m[2].trim(),label:m[1].trim()+' · '+m[2].trim()}:{code:String(t).trim(),name:String(t).trim(),label:String(t).trim()}});
 const RKEY='evalrep.inv.recent';
 const recent=()=>ls.get(RKEY)||[];
-function opts(list,cur,all){return (all?'<option value="">'+all+'</option>':'')+list.map(c=>`<option ${c===cur?'selected':''}>${esc(c)}</option>`).join('')}
+function orgOpts(cur,all){return (all?'<option value="">'+all+'</option>':'')+ORGS().map(o=>`<option value="${esc(o.code)}" ${o.code===cur?'selected':''}>${esc(o.label)}</option>`).join('')}
 function renderInv(){
   const on=!!HURL();$('invOff').hidden=on;$('btnInv').disabled=!on;$('btnRep').disabled=!on;
-  if(!ORGS().includes(V.org))V.org=ORGS()[0];const cs=CENTROS();if(!cs.includes(V.icentro))V.icentro=cs[0];
-  $('iOrg').innerHTML=opts(ORGS(),V.org);$('iCentro').innerHTML=opts(cs,V.icentro);
-  const po=$('pOrg').value,pc=$('pCentro').value;
-  $('pOrg').innerHTML=opts(ORGS(),po,'Todas');$('pCentro').innerHTML=opts(cs,pc,'Todos');
+  if(!ORGS().some(o=>o.code===V.org))V.org=ORGS()[0].code;
+  $('iOrg').innerHTML=orgOpts(V.org);
+  const po=$('pOrg').value;$('pOrg').innerHTML=orgOpts(po,'Todas');
   if(!$('iResp').value)$('iResp').value=V.resp||'';
   renderInvSum();renderRecent();
 }
@@ -224,7 +226,8 @@ async function saveInv(){
   const num=$('iNum').value.trim();
   if(!/^\d{4}$/.test(num)){imsg('El N° de máquina debe tener 4 dígitos.',true);$('iNum').focus();return}
   const resp=$('iResp').value.trim();if(!resp){imsg('Escribe quién registra.',true);$('iResp').focus();return}
-  const d={tipo:'inventario',numero:num,organizacion:$('iOrg').value,centro:$('iCentro').value,equipo:e.nombre,equipoId:e.id,modelo:modelOf(e)||'',
+  const og=ORGS().find(o=>o.code===$('iOrg').value)||ORGS()[0];
+  const d={tipo:'inventario',numero:num,organizacion:og.code,centro:og.name,equipo:e.nombre,equipoId:e.id,modelo:modelOf(e)||'',
     responsable:resp,estado:$('iEstado').value,dictamen:r.repair>0?r.label:'Sin repuestos',total:Math.round(r.repair),valorReposicion:r.nv,
     pct:r.ratio===null||!r.repair?'':+r.ratio.toFixed(1),umbral:r.th,moneda:e.moneda||'COP',
     piezas:sel.map(p=>`${p.plano} ${shortName(p.nombre)} x${qtyOf(p,e)}`).join('; '),
@@ -232,7 +235,7 @@ async function saveInv(){
     observaciones:$('iObs').value.trim()};
   const dup=recent().find(x=>x.num===num&&x.org===d.organizacion&&x.equipoId===e.id);
   if(dup&&!confirm(`La máquina ${num} (${d.organizacion}) ya se registró desde aquí el ${new Date(dup.fecha).toLocaleDateString('es-CO')}. ¿Registrarla otra vez? En el informe queda la más reciente.`))return;
-  V.resp=resp;V.org=d.organizacion;V.icentro=d.centro;saveV();
+  V.resp=resp;V.org=d.organizacion;saveV();
   $('btnInv').disabled=true;imsg('Guardando…');
   const body=JSON.stringify(d);
   try{await fetch(HURL(),{method:'POST',body,headers:{'Content-Type':'text/plain;charset=utf-8'}})}
@@ -248,7 +251,7 @@ async function openReport(){
   try{
     const r=await fetch(HURL()+(HURL().includes('?')?'&':'?')+'inventario=1',{cache:'no-store'});const d=await r.json();
     if(!d.inventario){pmsg('Actualiza el código de Apps Script a la versión nueva para ver el inventario.',true);return}
-    const o=$('pOrg').value,c=$('pCentro').value,de=$('pDesde').value,ha=$('pHasta').value;
+    const o=$('pOrg').value,c='',de=$('pDesde').value,ha=$('pHasta').value;
     let rows=(d.rows||[]).filter(x=>{const f=String(x.fecha).slice(0,10);return (!o||x.organizacion===o)&&(!c||x.centro===c)&&(!de||f>=de)&&(!ha||f<=ha)});
     if(!rows.length){pmsg('No hay máquinas registradas con esos filtros.',true);return}
     const last={};rows.forEach(x=>{const k=x.organizacion+'|'+x.numero+'|'+x.equipoId;if(!last[k]||new Date(x.fecha)>new Date(last[k].fecha))last[k]=x});
@@ -262,7 +265,8 @@ function showReport(rows,f){
   rows.sort((a,b)=>(a.organizacion||'').localeCompare(b.organizacion||'')||(a.centro||'').localeCompare(b.centro||'')||String(a.numero).localeCompare(String(b.numero)));
   const tot=rows.reduce((s,x)=>s+n(x.total),0),cnt=k=>rows.filter(x=>x.estado===k).length,dic=k=>rows.filter(x=>x.dictamen===k).length;
   const grp={};rows.forEach(x=>{const k=(x.organizacion||'—')+'|'+(x.centro||'—');const g=grp[k]||(grp[k]={org:x.organizacion||'—',centro:x.centro||'—',m:0,op:0,rep:0,fs:0,t:0});g.m++;g.t+=n(x.total);if(x.estado==='Operativa')g.op++;else if(x.estado==='En reparación')g.rep++;else if(x.estado==='Fuera de servicio')g.fs++});
-  const filt=[f.o?'Organización: '+esc(f.o):'Todas las organizaciones',f.c?'Centro: '+esc(f.c):'Todos los centros',(f.de||f.ha)?`Fechas: ${f.de?fd(f.de+'T12:00'):'inicio'} a ${f.ha?fd(f.ha+'T12:00'):'hoy'}`:'Todas las fechas'].join(' · ');
+  const ol=f.o?(ORGS().find(x=>x.code===f.o)||{label:f.o}).label:'';
+  const filt=[f.o?'Organización: '+esc(ol):'Todas las organizaciones',(f.de||f.ha)?`Fechas: ${f.de?fd(f.de+'T12:00'):'inicio'} a ${f.ha?fd(f.ha+'T12:00'):'hoy'}`:'Todas las fechas'].join(' · ');
   const det=rows.filter(x=>n(x.total)>0).map(x=>{let ps=[];try{ps=JSON.parse(x.piezasJSON||'[]')}catch(e){}
     const body=ps.length?ps.map(p=>`<tr><td class="c">${esc(p.n)}</td><td>${esc(p.nombre)}</td><td class="m">${esc(p.codigo)}</td><td class="c">${esc(p.cant)}</td><td class="r">${M(n(p.precio)*n(p.cant))}</td></tr>`).join(''):`<tr><td colspan="5">${esc(x.piezas||'')}</td></tr>`;
     return `<div class="rp-det"><h4>Máquina ${esc(x.numero)} · ${esc(x.equipo)} <span>${esc(x.organizacion)} · ${esc(x.centro)} · ${esc(x.dictamen)}</span></h4>
@@ -278,14 +282,14 @@ function showReport(rows,f){
       <div><span>Fuera de servicio</span><b>${cnt('Fuera de servicio')}</b></div>
       <div><span>Total repuestos</span><b>${M(tot)}</b></div>
     </section>
-    <p class="rp-note">Dictamen: ${dic('Viable')} viables · ${dic('Evaluar')} para evaluar · ${dic('No viable')} no viables · ${dic('Sin repuestos')} sin repuestos.${f.dupN?(f.dupN===1?' Una máquina se registró más de una vez; se muestra su registro más reciente.':` ${f.dupN} máquinas se registraron más de una vez; se muestra el registro más reciente de cada una.`):''}</p>
-    <h3>Resumen por organización y centro de trabajo</h3>
-    <table><thead><tr><th>Organización</th><th>Centro de trabajo</th><th class="c">Máquinas</th><th class="c">Operativas</th><th class="c">En reparación</th><th class="c">Fuera de servicio</th><th class="r">Total repuestos</th></tr></thead>
-    <tbody>${Object.values(grp).map(g=>`<tr><td>${esc(g.org)}</td><td>${esc(g.centro)}</td><td class="c">${g.m}</td><td class="c">${g.op}</td><td class="c">${g.rep}</td><td class="c">${g.fs}</td><td class="r">${M(g.t)}</td></tr>`).join('')}</tbody>
-    <tfoot><tr><td colspan="2">Total</td><td class="c">${rows.length}</td><td class="c">${cnt('Operativa')}</td><td class="c">${cnt('En reparación')}</td><td class="c">${cnt('Fuera de servicio')}</td><td class="r">${M(tot)}</td></tr></tfoot></table>
+    <p class="rp-note">Dictamen: ${dic('Viable')} ${dic('Viable')===1?'viable':'viables'} · ${dic('Evaluar')} para evaluar · ${dic('No viable')} no ${dic('No viable')===1?'viable':'viables'} · ${dic('Sin repuestos')} sin repuestos.${f.dupN?(f.dupN===1?' Una máquina se registró más de una vez; se muestra su registro más reciente.':` ${f.dupN} máquinas se registraron más de una vez; se muestra el registro más reciente de cada una.`):''}</p>
+    <h3>Resumen por organización / mina</h3>
+    <table><thead><tr><th>Organización / mina</th><th class="c">Máquinas</th><th class="c">Operativas</th><th class="c">En reparación</th><th class="c">Fuera de servicio</th><th class="r">Total repuestos</th></tr></thead>
+    <tbody>${Object.values(grp).map(g=>`<tr><td>${esc(g.org)} · ${esc(g.centro)}</td><td class="c">${g.m}</td><td class="c">${g.op}</td><td class="c">${g.rep}</td><td class="c">${g.fs}</td><td class="r">${M(g.t)}</td></tr>`).join('')}</tbody>
+    <tfoot><tr><td>Total</td><td class="c">${rows.length}</td><td class="c">${cnt('Operativa')}</td><td class="c">${cnt('En reparación')}</td><td class="c">${cnt('Fuera de servicio')}</td><td class="r">${M(tot)}</td></tr></tfoot></table>
     <h3>Listado de máquinas</h3>
-    <table><thead><tr><th>N° máquina</th><th>Equipo</th><th>Organización</th><th>Centro de trabajo</th><th>Fecha</th><th>Responsable</th><th>Estado</th><th>Dictamen</th><th class="r">Repuestos</th></tr></thead>
-    <tbody>${rows.map(x=>`<tr><td class="m"><b>${esc(x.numero)}</b></td><td>${esc(x.equipo)}${x.modelo?' · '+esc(x.modelo):''}</td><td>${esc(x.organizacion)}</td><td>${esc(x.centro)}</td><td>${fd(x.fecha)}</td><td>${esc(x.responsable)}</td><td>${esc(x.estado)}</td><td class="d-${esc(String(x.dictamen).replace(/\s+/g,'-').toLowerCase())}">${esc(x.dictamen)}</td><td class="r">${M(x.total)}</td></tr>${x.observaciones?`<tr class="obs"><td></td><td colspan="8">Obs.: ${esc(x.observaciones)}</td></tr>`:''}`).join('')}</tbody></table>
+    <table><thead><tr><th>N° máquina</th><th>Equipo</th><th>Organización / mina</th><th>Fecha</th><th>Responsable</th><th>Estado</th><th>Dictamen</th><th class="r">Repuestos</th></tr></thead>
+    <tbody>${rows.map(x=>`<tr><td class="m"><b>${esc(x.numero)}</b></td><td>${esc(x.equipo)}${x.modelo?' · '+esc(x.modelo):''}</td><td>${esc(x.organizacion)} · ${esc(x.centro)}</td><td>${fd(x.fecha)}</td><td>${esc(x.responsable)}</td><td>${esc(x.estado)}</td><td class="d-${esc(String(x.dictamen).replace(/\s+/g,'-').toLowerCase())}">${esc(x.dictamen)}</td><td class="r">${M(x.total)}</td></tr>${x.observaciones?`<tr class="obs"><td></td><td colspan="7">Obs.: ${esc(x.observaciones)}</td></tr>`:''}`).join('')}</tbody></table>
     ${det?`<h3>Detalle de repuestos por máquina</h3>${det}`:''}
     <section class="rp-firmas"><div>Elaboró</div><div>Revisó</div><div>Aprobó</div></section>
   </div>`;
