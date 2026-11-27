@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="estilos.css?v=5">
+<link rel="stylesheet" href="estilos.css?v=6">
 </head>
 <body class="app">
 <div class="wrap">
@@ -92,7 +92,7 @@
       </section>
       <section class="panel" id="repPanel">
         <h2>Informe de inventario</h2>
-        <p class="hint" style="margin:0">Reúne las máquinas registradas por todos los usuarios. Se abre listo para imprimir o guardar como PDF.</p>
+        <p class="hint" style="margin:0">Reúne las máquinas registradas por todos los usuarios y las reparaciones registradas de la misma mina y fechas. Se abre listo para imprimir o guardar como PDF.</p>
         <div class="row">
           <label class="f" style="grid-column:1/-1">Organización / mina<select id="pOrg"></select></label>
           <label class="f">Desde<input type="date" id="pDesde"></label>
@@ -145,6 +145,6 @@
 </div>
 <div class="dock" id="dock"></div>
 <div id="report" hidden></div>
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
