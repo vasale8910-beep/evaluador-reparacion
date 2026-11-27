@@ -12,7 +12,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="estilos.css?v=7">
+<link rel="stylesheet" href="estilos.css?v=8">
 </head>
 <body class="app">
 <div class="wrap">
@@ -97,14 +97,20 @@
       </section>
       <section class="panel" id="repPanel">
         <h2>Informe de inventario</h2>
-        <p class="hint" style="margin:0">Reúne las máquinas registradas por todos los usuarios y las reparaciones registradas de la misma mina y fechas. Se abre listo para imprimir o guardar como PDF.</p>
+        <p class="hint" style="margin:0">Reúne las máquinas registradas por todos los usuarios y sus reparaciones. Usa los filtros para sacar solo lo que necesitas; los que dejes vacíos no filtran. Se abre listo para imprimir o guardar como PDF.</p>
         <div class="row">
-          <label class="f" style="grid-column:1/-1">Organización / mina<select id="pOrg"></select></label>
+          <label class="f" style="grid-column:1/-1">Buscar N° de máquina, activo u OT<input type="search" id="pQ" autocomplete="off" placeholder="Ej.: 1089 o varios: 1089, 1102, 1150"></label>
+          <label class="f">Organización / mina<select id="pOrg"></select></label>
+          <label class="f">Equipo<select id="pEq"></select></label>
+          <label class="f">Estado<select id="pEst"><option value="">Todos</option><option>Operativa</option><option>En reparación</option><option>Fuera de servicio</option></select></label>
+          <label class="f">Decisión<select id="pDec"><option value="">Todas</option><option>Sin intervención</option><option>Reparar</option><option>Reemplazar equipo</option><option>Pendiente</option></select></label>
           <label class="f">Desde<input type="date" id="pDesde"></label>
           <label class="f">Hasta<input type="date" id="pHasta"></label>
         </div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="pSolo"> Solo máquinas que llevan repuestos</label>
         <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
           <button class="btn primary" id="btnRep">Ver informe para imprimir</button>
+          <button class="btn" id="btnRepClr">Limpiar filtros</button>
           <span class="hint" id="pMsg"></span>
         </div>
       </section>
@@ -133,6 +139,6 @@
 </div>
 <div class="dock" id="dock"></div>
 <div id="report" hidden></div>
-<script src="app.js?v=7"></script>
+<script src="app.js?v=8"></script>
 </body>
 </html>
