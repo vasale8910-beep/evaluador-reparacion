@@ -310,7 +310,7 @@ $('btnInvXls').onclick=async()=>{
     const last={};all.forEach(x=>{last[x.organizacion+'|'+x.numero+'|'+x.equipoId]=x});
     const cur=Object.values(last).sort((a,b)=>String(a.organizacion).localeCompare(String(b.organizacion))||String(a.numero).localeCompare(String(b.numero)));
     const row=x=>({'N° máquina':String(x.numero),'Organización':String(x.organizacion),'Mina':x.centro||'','Equipo':x.equipo||'','Modelo':x.modelo||'','Fecha':new Date(x.fecha),
-      'Responsable':x.responsable||'','Estado':x.estado||'','Dictamen':x.dictamen||'','Total repuestos':n(x.total),'Valor reposición':n(x.valorReposicion),
+      'Responsable':x.responsable||'','Estado':x.estado||'','Decisión':x.decision||'','Dictamen':x.dictamen||'','N° activo SAP':String(x.activo||''),'OT / aviso':String(x.ot||''),'Total repuestos':n(x.total),'Valor reposición':n(x.valorReposicion),
       '% de reposición':x.pct===''||x.pct==null?'':n(x.pct)/100,'Repuestos':x.piezas||'','Observaciones':x.observaciones||''});
     const rep=[];cur.forEach(x=>{let ps=[];try{ps=JSON.parse(x.piezasJSON||'[]')}catch(e){}
       ps.forEach(p=>rep.push({'N° máquina':String(x.numero),'Organización':String(x.organizacion),'Mina':x.centro||'','Equipo':x.equipo||'','N° plano':String(p.n),'Repuesto':p.nombre,'Código':String(p.codigo||''),'Cantidad':n(p.cant),'Precio unitario':n(p.precio),'Costo':n(p.precio)*n(p.cant)}))});
@@ -322,10 +322,10 @@ $('btnInvXls').onclick=async()=>{
       ws['!cols']=cols.map(w=>({wch:w}));const rg=XL.utils.decode_range(ws['!ref']);const hd=data.length?Object.keys(data[0]):[];
       for(let R=1;R<=rg.e.r;R++)hd.forEach((k,C)=>{const c=ws[XL.utils.encode_cell({r:R,c:C})];if(!c)return;if(money.includes(k))c.z='"$"#,##0';else if(pct.includes(k))c.z='0.0%';else if(c.t==='d')c.z='dd/mm/yyyy'});
       ws['!autofilter']={ref:ws['!ref']};XL.utils.book_append_sheet(wb,ws,name)};
-    add('Inventario',cur.map(row),[11,12,18,28,8,11,18,16,13,15,15,12,45,30],['Total repuestos','Valor reposición'],['% de reposición']);
+    add('Inventario',cur.map(row),[11,12,18,28,8,11,18,16,16,13,14,12,15,15,12,45,30],['Total repuestos','Valor reposición'],['% de reposición']);
     add('Resumen por mina',Object.values(g),[12,20,10,11,13,16,16],['Total repuestos'],[]);
     add('Repuestos por máquina',rep,[11,12,18,28,9,32,16,9,15,14],['Precio unitario','Costo'],[]);
-    add('Todos los registros',all.map(row),[11,12,18,28,8,11,18,16,13,15,15,12,45,30],['Total repuestos','Valor reposición'],['% de reposición']);
+    add('Todos los registros',all.map(row),[11,12,18,28,8,11,18,16,16,13,14,12,15,15,12,45,30],['Total repuestos','Valor reposición'],['% de reposición']);
     if(reps.length)add('Reparaciones',reps,[11,18,12,28,12,18,12,12,15,45,30],['Total repuestos'],[]);
     const st=new Date(),stamp=st.getFullYear()+'-'+String(st.getMonth()+1).padStart(2,'0')+'-'+String(st.getDate()).padStart(2,'0');
     XL.writeFile(wb,`inventario-maquinas-${stamp}.xlsx`);
