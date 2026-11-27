@@ -10,7 +10,10 @@ function money(v,cur){try{return new Intl.NumberFormat('es-CO',{style:'currency'
 const ls={get(k){try{const r=localStorage.getItem(k);return r?JSON.parse(r):null}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let V=Object.assign({current:null,model:{},sel:{},sortBy:'tag',zoom:1},ls.get(VKEY)||{});
 const saveV=()=>ls.set(VKEY,V);
-let DATA=null;
+const shortName=t=>String(t||'').replace(/\s*\[[^\]]*\]/g,'').replace(/\s+No\s?\d+\b/gi,'').replace(/\s+/g,' ').trim()||String(t||'');
+let DATA=null,BUB=null;const AR={};
+window.__ar=(im,k)=>{if(!AR[k]&&im.naturalHeight){AR[k]=im.naturalWidth/im.naturalHeight;if(innerWidth>900&&V.zoom<=1)renderStage()}};
+addEventListener('resize',()=>{clearTimeout(window.__rt);window.__rt=setTimeout(()=>{if(DATA)renderStage()},150)});
 
 const eq=()=>DATA.equipos.find(e=>e.id===V.current)||DATA.equipos[0];
 const modelOf=e=>e.modelos?(V.model[e.id]&&e.modelos.includes(V.model[e.id])?V.model[e.id]:e.modelo):null;
@@ -46,7 +49,7 @@ function compute(e){
   const nv=n(e.valorReposicion), th=n(e.umbral)||60;
   const ratio=nv>0?repair/nv*100:null;
   let v='warn',label='Falta valor del equipo';
-  if(ratio!==null){v=ratio<=th?'ok':'bad';label=ratio<=th?'Viable':'No viable'}
+  if(ratio!==null){if(ratio<=th*0.75){v='ok';label='Viable'}else if(ratio<=th){v='warn';label='Evaluar'}else{v='bad';label='No viable'}}
   if(repair===0){v='warn';label='Elige piezas'}
   return {count:vis.length,repair,nv,th,ratio,v,label};
 }
@@ -63,10 +66,33 @@ function renderStage(){
   const e=eq(),st=$('stage');
   $('zLbl').textContent=Math.round(V.zoom*100)+'%';
   if(!e.plano){st.innerHTML='<div class="empty-stage">Este equipo aún no tiene plano.</div>';return}
-  const pins=visible(e).map(p=>p.x==null?'':`<button class="pin ${isSel(p)?'a-rep':'a-ok'}" style="left:${n(p.x)}%;top:${n(p.y)}%" data-id="${esc(p.id)}" aria-label="${esc(p.plano)} ${esc(p.nombre)}">${esc(p.plano||'•')}</button>`).join('');
-  st.innerHTML=`<div class="canvas" style="width:${V.zoom*100}%"><img src="${esc(e.plano)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.getAttribute('src').split('/').pop()}" alt="Plano de ${esc(e.nombre)}" draggable="false">${pins}</div>`;
+  const pins=visible(e).map(p=>p.x==null?'':`<button class="pin ${isSel(p)?'a-rep':'a-ok'}${p.id===BUB?' sel':''}" style="left:${n(p.x)}%;top:${n(p.y)}%" data-id="${esc(p.id)}" aria-label="${esc(p.plano)} ${esc(p.nombre)}">${esc(p.plano||'•')}</button>`).join('');
+  const ar=AR[e.plano],cw=V.zoom>1?V.zoom*100+'%':(ar&&innerWidth>900?`min(100%,calc((100vh - 190px)*${ar.toFixed(4)}))`:'100%');
+  st.innerHTML=`<div class="canvas" style="width:${cw}"><img src="${esc(e.plano)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.getAttribute('src').split('/').pop()}" onload="window.__ar&&window.__ar(this,'${esc(e.plano)}')" alt="Plano de ${esc(e.nombre)}" draggable="false">${pins}</div>`;
+  renderBub();
 }
-const shortName=t=>String(t||'').replace(/\s*\[[^\]]*\]/g,'').replace(/\s+No\s?\d+\b/gi,'').replace(/\s+/g,' ').trim()||String(t||'');
+/* Burbuja con los datos de la pieza al tocar un número del plano */
+function renderBub(){
+  const b=$('bub');if(!b)return;const e=eq(),p=BUB&&visible(e).find(x=>x.id===BUB);
+  if(!p||p.x==null){b.hidden=true;return}
+  const q=qtyOf(p,e),on=isSel(p);
+  b.innerHTML=`<div class="bub-h"><span class="badge${on?' on':''}">${esc(p.plano||'·')}</span><b>${esc(shortName(p.nombre))}</b><button type="button" class="bub-x" data-bx aria-label="Cerrar">×</button></div>
+    <div class="bub-s num">${p.codigo?esc(p.codigo)+' · ':''}Cant. ${q}</div>
+    <div class="bub-c num">${money(n(p.precio)*q,e.moneda)}</div>
+    <button type="button" class="bub-t${on?' on':''}" data-bt>${on?'✓ Se reemplaza · quitar':'Marcar para reemplazar'}</button>`;
+  b.hidden=false;placeBub();
+}
+function placeBub(){
+  const b=$('bub');if(!b||b.hidden)return;
+  const docked=innerWidth<=900;b.classList.toggle('docked',docked);
+  if(docked){b.style.left=b.style.top='';return}
+  const pe=$('stage').querySelector(`.pin[data-id="${CSS.escape(BUB)}"]`);if(!pe){b.hidden=true;return}
+  const r=pe.getBoundingClientRect(),w=b.parentElement.getBoundingClientRect(),s=$('stage').getBoundingClientRect();
+  if(r.bottom<s.top||r.top>s.bottom||r.right<s.left||r.left>s.right){b.style.visibility='hidden';return}
+  b.style.visibility='';const bw=b.offsetWidth,bh=b.offsetHeight,cx=r.left+r.width/2-w.left,top=r.top-w.top;
+  b.style.left=Math.max(4,Math.min(w.width-bw-4,cx-bw/2))+'px';
+  b.style.top=(top-bh-12>=0?top-bh-12:top+r.height+12)+'px';
+}
 function renderParts(){
   const e=eq(),all=visible(e),vis=listed(e),cur=e.moneda;
   [...$('sortSeg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===V.sortBy));
@@ -103,6 +129,8 @@ function renderVerdict(){
       ${r.ratio!==null&&r.ratio>100?'<div class="hint fail">La reparación supera el valor del equipo nuevo.</div>':''}
     </div>
     <div class="checks"><div><b class="${ok===null?'muted':ok?'pass':'fail'}">${ok===null?'–':ok?'✓':'✗'}</b><span>${r.ratio===null?'Falta el valor del equipo nuevo para comparar.':`La reparación cuesta el <b class="num" style="min-width:0">${r.ratio.toFixed(1)}%</b> del equipo nuevo. Tope: ${money(r.nv*r.th/100,cur)}.`}</span></div></div>
+    ${r.ratio!==null&&r.repair>0?`<div class="margin ${r.v}">${ok?`<span>Margen disponible antes del tope</span><b class="num">${money(r.nv*r.th/100-r.repair,cur)}</b>`:`<span>Supera el tope por</span><b class="num">${money(r.repair-r.nv*r.th/100,cur)}</b>`}</div>`:''}
+    ${r.label==='Evaluar'?'<div class="hint">Está cerca del tope: más del 75% del umbral permitido.</div>':''}
     <div class="breakdown">
       <div><span>Piezas a reemplazar</span><span>${r.count}</span></div>
       <div class="tot"><span>Total repuestos</span><span>${money(r.repair,cur)}</span></div>
@@ -212,8 +240,8 @@ $('rActivo').addEventListener('change',()=>{const a=$('rActivo').value.trim().to
     if(f){if(f.centro&&f.centro!==V.centro){V.centro=f.centro;saveV()}if(e.id!==eq().id){V.current=e.id;saveV();renderAll();$('rActivo').value=a}else renderReg();return}}});
 $('btnHist').onclick=loadHist;
 
-$('eqSelect').onchange=ev=>{V.current=ev.target.value;saveV();renderAll()};
-$('eqModel').onchange=ev=>{V.model[eq().id]=ev.target.value;saveV();renderAll()};
+$('eqSelect').onchange=ev=>{V.current=ev.target.value;BUB=null;saveV();renderAll()};
+$('eqModel').onchange=ev=>{V.model[eq().id]=ev.target.value;BUB=null;saveV();renderAll()};
 $('zIn').onclick=()=>{V.zoom=Math.min(3,+(V.zoom+0.5).toFixed(1));saveV();renderStage()};
 $('zOut').onclick=()=>{V.zoom=Math.max(1,+(V.zoom-0.5).toFixed(1));saveV();renderStage()};
 $('sortSeg').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;V.sortBy=b.dataset.s;saveV();renderParts()});
@@ -221,8 +249,15 @@ $('q').addEventListener('input',ev=>{Q=ev.target.value;renderParts()});
 $('qClear').onclick=()=>{Q='';$('q').value='';renderParts();$('q').focus()};
 $('viewSeg').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;V.only=b.dataset.v;saveV();renderParts()});
 $('btnClearSel').onclick=()=>{eq().piezas.forEach(p=>delete V.sel[p.id]);saveV();renderStage();renderParts();renderVerdict()};
-$('stage').addEventListener('click',ev=>{const pin=ev.target.closest('.pin');if(!pin)return;toggleSel(eq().piezas.find(p=>p.id===pin.dataset.id))});
-$('partRows').addEventListener('click',ev=>{const tr=ev.target.closest('[data-tog]')||ev.target.closest('tr.part');if(!tr)return;const id=tr.dataset.tog||tr.dataset.id;toggleSel(eq().piezas.find(p=>p.id===id))});
+$('bub').addEventListener('click',ev=>{
+  if(ev.target.closest('[data-bx]')){BUB=null;renderStage();return}
+  if(ev.target.closest('[data-bt]')){const p=eq().piezas.find(x=>x.id===BUB);if(p)toggleSel(p)}});
+$('stage').addEventListener('scroll',placeBub);
+$('stage').addEventListener('click',ev=>{
+  const pin=ev.target.closest('.pin');BUB=pin&&pin.dataset.id!==BUB?pin.dataset.id:null;renderStage()});
+document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&BUB){BUB=null;renderStage()}});
+$('partRows').addEventListener('click',ev=>{const tr=ev.target.closest('[data-tog]')||ev.target.closest('tr.part');if(!tr)return;const id=tr.dataset.tog||tr.dataset.id;toggleSel(eq().piezas.find(p=>p.id===id));
+  const pe=$('stage').querySelector(`.pin[data-id="${CSS.escape(id)}"]`);if(pe){pe.classList.add('flash');setTimeout(()=>pe.classList.remove('flash'),1300)}});
 
 /* Busca los datos en datos/equipos.json y, si no está, en equipos.json en la raíz */
 const getJSON=u=>fetch(u,{cache:'no-store'}).then(r=>{if(!r.ok)throw new Error('HTTP '+r.status+' en '+u);return r.json()});
