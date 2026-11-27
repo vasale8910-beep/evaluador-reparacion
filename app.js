@@ -184,6 +184,7 @@ function renderInv(){
   if(!ORGS().some(o=>o.code===V.org))V.org=ORGS()[0].code;
   $('iOrg').innerHTML=orgOpts(V.org);renderActivos();
   const po=$('pOrg').value;$('pOrg').innerHTML=orgOpts(po,'Todas');
+  const pe=$('pEq').value;$('pEq').innerHTML='<option value="">Todos</option>'+DATA.equipos.map(e=>`<option value="${esc(e.id)}" ${e.id===pe?'selected':''}>${esc(e.nombre)}</option>`).join('');
   if(!$('iResp').value)$('iResp').value=V.resp||'';
   renderInvSum();renderRecent();
 }
@@ -233,22 +234,37 @@ async function saveInv(){
   $('iNum').value='';$('iObs').value='';$('iActivo').value='';$('iOT').value='';$('iEstado').selectedIndex=0;$('iDec').selectedIndex=0;$('histPanel').hidden=true;
   e.piezas.forEach(p=>delete V.sel[p.id]);BUB=null;saveV();renderStage();renderParts();renderVerdict();renderRecent();$('iNum').focus();
 }
+/* Filtros del informe. El buscador acepta varios valores separados por coma o espacio y busca en N° de máquina, activo y OT */
+function repFilters(){
+  const q=$('pQ').value,o=$('pOrg').value,eqId=$('pEq').value,est=$('pEst').value,dec=$('pDec').value,de=$('pDesde').value,ha=$('pHasta').value,solo=$('pSolo').checked;
+  const og=ORGS().find(x=>x.code===o),e=DATA.equipos.find(x=>x.id===eqId);
+  const toks=q.split(/[,;\s]+/).map(t=>t.trim().toUpperCase()).filter(Boolean);
+  const hit=vals=>!toks.length||toks.some(t=>vals.some(v=>String(v??'').toUpperCase().includes(t)));
+  const inDate=x=>{const f=String(x.fecha).slice(0,10);return (!de||f>=de)&&(!ha||f<=ha)};
+  const fd=s=>new Date(s+'T12:00').toLocaleDateString('es-CO');
+  const label=[toks.length?'Búsqueda: '+toks.join(', '):'',og?'Organización: '+og.label:'Todas las organizaciones',e?'Equipo: '+e.nombre:'',est?'Estado: '+est:'',dec?'Decisión: '+dec:'',
+    (de||ha)?`Fechas: ${de?fd(de):'inicio'} a ${ha?fd(ha):'hoy'}`:'Todas las fechas',solo?'Solo con repuestos':''].filter(Boolean);
+  return {label,inDate,
+    inv:x=>(!o||x.organizacion===o)&&(!eqId||x.equipoId===eqId)&&(!est||x.estado===est)&&(!dec||x.decision===dec)&&(!solo||n(x.total)>0)&&hit([x.numero,x.activo,x.ot]),
+    rep:x=>inDate(x)&&(!og||x.centro===og.name)&&(!e||x.equipoId===eqId||x.equipo===e.nombre)&&(!dec||x.decision===dec)&&(!solo||n(x.total)>0)
+      &&hit([x.activo,x.ot,(String(x.observaciones||'').match(/M[aá]quina (\d+)/)||[])[1]])};
+}
 function pmsg(t,bad){$('pMsg').textContent=t;$('pMsg').style.color=bad?'var(--bad)':''}
 async function openReport(){
   pmsg('Leyendo inventario…');$('btnRep').disabled=true;
   try{
     const r=await fetch(HURL()+(HURL().includes('?')?'&':'?')+'inventario=1',{cache:'no-store'});const d=await r.json();
     if(!d.inventario){pmsg('Actualiza el código de Apps Script a la versión nueva para ver el inventario.',true);return}
-    const o=$('pOrg').value,c='',de=$('pDesde').value,ha=$('pHasta').value;
-    let rows=(d.rows||[]).filter(x=>{const f=String(x.fecha).slice(0,10);return (!o||x.organizacion===o)&&(!c||x.centro===c)&&(!de||f>=de)&&(!ha||f<=ha)});
-    /* Reparaciones registradas (pestaña Historial) de la misma mina y fechas */
-    const mina=o?(ORGS().find(x=>x.code===o)||{}).name:'';let reps=[];
-    try{const r2=await fetch(HURL()+(HURL().includes('?')?'&':'?')+'todos=1',{cache:'no-store'});const d2=await r2.json();
-      reps=(d2.rows||[]).filter(x=>{const f=String(x.fecha).slice(0,10);return (!mina||x.centro===mina)&&(!de||f>=de)&&(!ha||f<=ha)})}catch(e){}
-    if(!rows.length&&!reps.length){pmsg('No hay máquinas ni reparaciones registradas con esos filtros.',true);return}
+    const F=repFilters();
+    /* Fechas primero; luego el registro más reciente de cada máquina; luego el resto de filtros (así el estado es el actual) */
+    let rows=(d.rows||[]).filter(F.inDate);
     const last={};rows.forEach(x=>{const k=x.organizacion+'|'+x.numero+'|'+x.equipoId;if(!last[k]||new Date(x.fecha)>new Date(last[k].fecha))last[k]=x});
-    const dupN=rows.length-Object.keys(last).length;rows=Object.values(last);
-    showReport(rows,{o,c,de,ha,dupN,reps});pmsg('');
+    const dupN=rows.length-Object.keys(last).length;rows=Object.values(last).filter(F.inv);
+    /* Reparaciones registradas (pestaña Historial) con los mismos filtros */
+    let reps=[];
+    try{const r2=await fetch(HURL()+(HURL().includes('?')?'&':'?')+'todos=1',{cache:'no-store'});const d2=await r2.json();reps=(d2.rows||[]).filter(F.rep)}catch(e){}
+    if(!rows.length&&!reps.length){pmsg('No hay máquinas ni reparaciones con esos filtros.',true);return}
+    showReport(rows,{label:F.label,dupN,reps});pmsg(`${rows.length} máquina${rows.length===1?'':'s'}${reps.length?` y ${reps.length} reparaci${reps.length===1?'ón':'ones'}`:''}.`);
   }catch(err){pmsg('No se pudo leer el inventario. Revisa la conexión.',true)}
   finally{$('btnRep').disabled=!HURL()}
 }
@@ -257,8 +273,7 @@ function showReport(rows,f){
   rows.sort((a,b)=>(a.organizacion||'').localeCompare(b.organizacion||'')||(a.centro||'').localeCompare(b.centro||'')||String(a.numero).localeCompare(String(b.numero)));
   const tot=rows.reduce((s,x)=>s+n(x.total),0),cnt=k=>rows.filter(x=>x.estado===k).length,dic=k=>rows.filter(x=>x.dictamen===k).length;
   const grp={};rows.forEach(x=>{const k=(x.organizacion||'—')+'|'+(x.centro||'—');const g=grp[k]||(grp[k]={org:x.organizacion||'—',centro:x.centro||'—',m:0,op:0,rep:0,fs:0,t:0});g.m++;g.t+=n(x.total);if(x.estado==='Operativa')g.op++;else if(x.estado==='En reparación')g.rep++;else if(x.estado==='Fuera de servicio')g.fs++});
-  const ol=f.o?(ORGS().find(x=>x.code===f.o)||{label:f.o}).label:'';
-  const filt=[f.o?'Organización: '+esc(ol):'Todas las organizaciones',(f.de||f.ha)?`Fechas: ${f.de?fd(f.de+'T12:00'):'inicio'} a ${f.ha?fd(f.ha+'T12:00'):'hoy'}`:'Todas las fechas'].join(' · ');
+  const filt=f.label.map(esc).join(' · ');
   const det=rows.filter(x=>n(x.total)>0).map(x=>{let ps=[];try{ps=JSON.parse(x.piezasJSON||'[]')}catch(e){}
     const body=ps.length?ps.map(p=>`<tr><td class="c">${esc(p.n)}</td><td>${esc(p.nombre)}</td><td class="m">${esc(p.codigo)}</td><td class="c">${esc(p.cant)}</td><td class="r">${M(n(p.precio)*n(p.cant))}</td></tr>`).join(''):`<tr><td colspan="5">${esc(x.piezas||'')}</td></tr>`;
     return `<div class="rp-det"><h4>Máquina ${esc(x.numero)} · ${esc(x.equipo)} <span>${esc(x.organizacion)} · ${esc(x.centro)} · ${esc(x.dictamen)}</span></h4>
@@ -292,7 +307,9 @@ function showReport(rows,f){
   $('report').hidden=false;document.body.classList.add('printing');scrollTo(0,0);
   $('rpPrint').onclick=()=>window.print();$('rpClose').onclick=()=>{$('report').hidden=true;document.body.classList.remove('printing')};
 }
-$('btnInv').onclick=saveInv;$('btnRep').onclick=openReport;$('iOrg').addEventListener('change',renderActivos);
+$('btnInv').onclick=saveInv;$('btnRep').onclick=openReport;
+$('pQ').addEventListener('keydown',ev=>{if(ev.key==='Enter'&&!$('btnRep').disabled)openReport()});
+$('btnRepClr').onclick=()=>{['pQ','pDesde','pHasta'].forEach(k=>$(k).value='');['pOrg','pEq','pEst','pDec'].forEach(k=>$(k).selectedIndex=0);$('pSolo').checked=false;pmsg('')};$('iOrg').addEventListener('change',renderActivos);
 $('iNum').addEventListener('input',ev=>{const v=ev.target.value.replace(/\D/g,'').slice(0,4);if(v!==ev.target.value)ev.target.value=v});
 
 function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,ko)=>{const sc=document.createElement('script');
