@@ -253,10 +253,14 @@ async function openReport(){
     if(!d.inventario){pmsg('Actualiza el código de Apps Script a la versión nueva para ver el inventario.',true);return}
     const o=$('pOrg').value,c='',de=$('pDesde').value,ha=$('pHasta').value;
     let rows=(d.rows||[]).filter(x=>{const f=String(x.fecha).slice(0,10);return (!o||x.organizacion===o)&&(!c||x.centro===c)&&(!de||f>=de)&&(!ha||f<=ha)});
-    if(!rows.length){pmsg('No hay máquinas registradas con esos filtros.',true);return}
+    /* Reparaciones registradas (pestaña Historial) de la misma mina y fechas */
+    const mina=o?(ORGS().find(x=>x.code===o)||{}).name:'';let reps=[];
+    try{const r2=await fetch(HURL()+(HURL().includes('?')?'&':'?')+'todos=1',{cache:'no-store'});const d2=await r2.json();
+      reps=(d2.rows||[]).filter(x=>{const f=String(x.fecha).slice(0,10);return (!mina||x.centro===mina)&&(!de||f>=de)&&(!ha||f<=ha)})}catch(e){}
+    if(!rows.length&&!reps.length){pmsg('No hay máquinas ni reparaciones registradas con esos filtros.',true);return}
     const last={};rows.forEach(x=>{const k=x.organizacion+'|'+x.numero+'|'+x.equipoId;if(!last[k]||new Date(x.fecha)>new Date(last[k].fecha))last[k]=x});
     const dupN=rows.length-Object.keys(last).length;rows=Object.values(last);
-    showReport(rows,{o,c,de,ha,dupN});pmsg('');
+    showReport(rows,{o,c,de,ha,dupN,reps});pmsg('');
   }catch(err){pmsg('No se pudo leer el inventario. Revisa la conexión.',true)}
   finally{$('btnRep').disabled=!HURL()}
 }
@@ -291,6 +295,10 @@ function showReport(rows,f){
     <table><thead><tr><th>N° máquina</th><th>Equipo</th><th>Organización / mina</th><th>Fecha</th><th>Responsable</th><th>Estado</th><th>Dictamen</th><th class="r">Repuestos</th></tr></thead>
     <tbody>${rows.map(x=>`<tr><td class="m"><b>${esc(x.numero)}</b></td><td>${esc(x.equipo)}${x.modelo?' · '+esc(x.modelo):''}</td><td>${esc(x.organizacion)} · ${esc(x.centro)}</td><td>${fd(x.fecha)}</td><td>${esc(x.responsable)}</td><td>${esc(x.estado)}</td><td class="d-${esc(String(x.dictamen).replace(/\s+/g,'-').toLowerCase())}">${esc(x.dictamen)}</td><td class="r">${M(x.total)}</td></tr>${x.observaciones?`<tr class="obs"><td></td><td colspan="7">Obs.: ${esc(x.observaciones)}</td></tr>`:''}`).join('')}</tbody></table>
     ${det?`<h3>Detalle de repuestos por máquina</h3>${det}`:''}
+    ${f.reps&&f.reps.length?`<h3>Reparaciones registradas</h3>
+    <p class="rp-note">${f.reps.length} ${f.reps.length===1?'reparación registrada':'reparaciones registradas'} · total repuestos ${M(f.reps.reduce((s,x)=>s+n(x.total),0))}.</p>
+    <table><thead><tr><th>Fecha</th><th>N° activo</th><th>Equipo</th><th>Centro de trabajo</th><th>OT</th><th>Responsable</th><th>Decisión</th><th>Dictamen</th><th class="r">Repuestos</th></tr></thead>
+    <tbody>${f.reps.slice().sort((a,b)=>new Date(b.fecha)-new Date(a.fecha)).map(x=>`<tr><td>${fd(x.fecha)}</td><td class="m"><b>${esc(x.activo)}</b></td><td>${esc(x.equipo)}</td><td>${esc(x.centro||'')}</td><td class="m">${esc(x.ot||'')}</td><td>${esc(x.responsable||'')}</td><td>${esc(x.decision||'')}</td><td class="d-${esc(String(x.dictamen||'').replace(/\s+/g,'-').toLowerCase())}">${esc(x.dictamen||'')}</td><td class="r">${M(x.total)}</td></tr>${x.piezas?`<tr class="obs"><td></td><td colspan="8">Repuestos: ${esc(x.piezas)}</td></tr>`:''}`).join('')}</tbody></table>`:''}
     <section class="rp-firmas"><div>Elaboró</div><div>Revisó</div><div>Aprobó</div></section>
   </div>`;
   $('report').hidden=false;document.body.classList.add('printing');scrollTo(0,0);
