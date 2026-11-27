@@ -118,6 +118,12 @@ textarea{font-family:var(--f-mono);font-size:12.5px}
         <p class="hint" style="margin:0">Uno por línea. Valen para todos los equipos.</p>
         <textarea id="centrosTxt" rows="3"></textarea>
       </section>
+
+      <section class="panel">
+        <h2>Organizaciones</h2>
+        <p class="hint" style="margin:0">Una por línea. Aparecen al registrar una máquina en el inventario.</p>
+        <textarea id="orgsTxt" rows="3"></textarea>
+      </section>
     </div>
     <div class="col">
       <section class="panel">
@@ -127,9 +133,9 @@ textarea{font-family:var(--f-mono);font-size:12.5px}
       </section>
 
       <section class="panel">
-        <h2>Historial de reparaciones</h2>
-        <p class="hint" style="margin:0">Pega aquí la dirección de la aplicación web de Google Apps Script (termina en <b>/exec</b>). Si la dejas vacía, la app no muestra el registro de reparaciones.</p>
-        <label class="f">Dirección del historial<input type="url" id="hURL" placeholder="https://script.google.com/macros/s/…/exec"></label>
+        <h2>Hoja de Google: historial e inventario</h2>
+        <p class="hint" style="margin:0">Pega aquí la dirección de la aplicación web de Google Apps Script (termina en <b>/exec</b>). La misma hoja guarda el historial de reparaciones y el inventario de máquinas. Si la dejas vacía, la app no puede guardarlos.</p>
+        <label class="f">Dirección de la hoja<input type="url" id="hURL" placeholder="https://script.google.com/macros/s/…/exec"></label>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="btnTest">Probar conexión</button><span class="hint" id="testMsg"></span></div>
       </section>
 
@@ -174,6 +180,7 @@ function renderInfo(){
   $('modelWrap').hidden=!e.modelos;
   renderAct();
   if(document.activeElement!==$('centrosTxt'))$('centrosTxt').value=centros().join('\n');
+  if(document.activeElement!==$('orgsTxt'))$('orgsTxt').value=((Array.isArray(D.organizaciones)&&D.organizaciones.length)?D.organizaciones:['ORG_05']).join('\n');
   if(document.activeElement!==$('hURL'))$('hURL').value=D.historialURL||'';
   if(e.modelos)$('eqModel').innerHTML=e.modelos.map(x=>`<option ${x===e.modelo?'selected':''}>${esc(x)}</option>`).join('');
 }
@@ -274,6 +281,7 @@ $('actBox').addEventListener('input',()=>{
   eq().activos=all;changed()});
 $('actBox').addEventListener('focusout',()=>setTimeout(renderAct,0));
 $('centrosTxt').addEventListener('input',()=>{D.centros=$('centrosTxt').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);changed()});
+$('orgsTxt').addEventListener('input',()=>{D.organizaciones=$('orgsTxt').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);changed()});
 $('centrosTxt').addEventListener('change',renderAct);
 $('hURL').addEventListener('input',()=>{D.historialURL=$('hURL').value.trim();changed()});
 $('btnTest').onclick=async()=>{const u=$('hURL').value.trim();if(!u){$('testMsg').textContent='Pega primero la dirección.';return}
