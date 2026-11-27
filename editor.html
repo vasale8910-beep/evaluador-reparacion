@@ -137,6 +137,11 @@ textarea{font-family:var(--f-mono);font-size:12.5px}
         <p class="hint" style="margin:0">Pega aquí la dirección de la aplicación web de Google Apps Script (termina en <b>/exec</b>). La misma hoja guarda el historial de reparaciones y el inventario de máquinas. Si la dejas vacía, la app no puede guardarlos.</p>
         <label class="f">Dirección de la hoja<input type="url" id="hURL" placeholder="https://script.google.com/macros/s/…/exec"></label>
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="btnTest">Probar conexión</button><span class="hint" id="testMsg"></span></div>
+        <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">
+          <b style="font-size:14px">Inventario registrado hasta hoy</b>
+          <p class="hint" style="margin:0">Descarga en Excel todo lo que han registrado los usuarios: máquinas, repuestos por máquina, resumen por mina y reparaciones.</p>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" id="btnInvXls">Descargar inventario (Excel)</button><span class="hint" id="invXlsMsg"></span></div>
+        </div>
       </section>
 
       <section class="panel">
@@ -283,7 +288,51 @@ $('actBox').addEventListener('focusout',()=>setTimeout(renderAct,0));
 $('centrosTxt').addEventListener('input',()=>{D.centros=$('centrosTxt').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);changed()});
 $('orgsTxt').addEventListener('input',()=>{D.organizaciones=$('orgsTxt').value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);changed()});
 $('centrosTxt').addEventListener('change',renderAct);
-$('hURL').addEventListener('input',()=>{D.historialURL=$('hURL').value.trim();changed()});
+const isSheetURL=u=>/docs\.google\.com\/spreadsheets/.test(u);
+function hWarn(){const u=$('hURL').value.trim(),m=$('testMsg');if(isSheetURL(u)){m.textContent='Esa es la dirección de la hoja de cálculo. Aquí va la de la aplicación web de Apps Script, que termina en /exec (Implementar → Administrar implementaciones → URL).';m.style.color='var(--bad)';return true}m.style.color='';return false}
+$('hURL').addEventListener('input',()=>{if(hWarn())return;$('testMsg').textContent='';D.historialURL=$('hURL').value.trim();changed()});
+setTimeout(hWarn,300);
+/* ---- Descargar inventario en Excel ---- */
+function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,ko)=>{const sc=document.createElement('script');
+  sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>ko(new Error('xlsx'));document.head.appendChild(sc)})}
+function ixm(t,bad){$('invXlsMsg').textContent=t;$('invXlsMsg').style.color=bad?'var(--bad)':''}
+$('btnInvXls').onclick=async()=>{
+  const u=String(D.historialURL||'').trim();
+  if(!u||isSheetURL(u)){ixm('Primero pon la dirección de la aplicación web (termina en /exec).',true);return}
+  ixm('Leyendo inventario…');$('btnInvXls').disabled=true;
+  try{
+    const q=u+(u.includes('?')?'&':'?');
+    const d=await (await fetch(q+'inventario=1',{cache:'no-store'})).json();
+    if(!d.inventario){ixm('Actualiza el código de Apps Script a la versión nueva.',true);return}
+    let h={rows:[]};try{h=await (await fetch(q+'todos=1',{cache:'no-store'})).json()}catch(e){}
+    const all=(d.rows||[]).slice().sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
+    if(!all.length&&!(h.rows||[]).length){ixm('Todavía no hay registros.',true);return}
+    const last={};all.forEach(x=>{last[x.organizacion+'|'+x.numero+'|'+x.equipoId]=x});
+    const cur=Object.values(last).sort((a,b)=>String(a.organizacion).localeCompare(String(b.organizacion))||String(a.numero).localeCompare(String(b.numero)));
+    const row=x=>({'N° máquina':String(x.numero),'Organización':String(x.organizacion),'Mina':x.centro||'','Equipo':x.equipo||'','Modelo':x.modelo||'','Fecha':new Date(x.fecha),
+      'Responsable':x.responsable||'','Estado':x.estado||'','Dictamen':x.dictamen||'','Total repuestos':n(x.total),'Valor reposición':n(x.valorReposicion),
+      '% de reposición':x.pct===''||x.pct==null?'':n(x.pct)/100,'Repuestos':x.piezas||'','Observaciones':x.observaciones||''});
+    const rep=[];cur.forEach(x=>{let ps=[];try{ps=JSON.parse(x.piezasJSON||'[]')}catch(e){}
+      ps.forEach(p=>rep.push({'N° máquina':String(x.numero),'Organización':String(x.organizacion),'Mina':x.centro||'','Equipo':x.equipo||'','N° plano':String(p.n),'Repuesto':p.nombre,'Código':String(p.codigo||''),'Cantidad':n(p.cant),'Precio unitario':n(p.precio),'Costo':n(p.precio)*n(p.cant)}))});
+    const g={};cur.forEach(x=>{const k=x.organizacion+'|'+x.centro;const a=g[k]||(g[k]={'Organización':String(x.organizacion),'Mina':x.centro||'','Máquinas':0,'Operativas':0,'En reparación':0,'Fuera de servicio':0,'Total repuestos':0});
+      a['Máquinas']++;a['Total repuestos']+=n(x.total);if(a[x.estado]!=null)a[x.estado]++});
+    const reps=(h.rows||[]).map(x=>({'Fecha':new Date(x.fecha),'Centro de trabajo':x.centro||'','N° activo':String(x.activo),'Equipo':x.equipo||'','OT / aviso':String(x.ot||''),'Responsable':x.responsable||'','Decisión':x.decision||'','Dictamen':x.dictamen||'','Total repuestos':n(x.total),'Piezas':x.piezas||'','Observaciones':x.observaciones||''}));
+    const XL=await loadXLSX(),wb=XL.utils.book_new();
+    const add=(name,data,cols,money,pct)=>{const ws=XL.utils.json_to_sheet(data.length?data:[{'Sin datos':''}],{cellDates:true});
+      ws['!cols']=cols.map(w=>({wch:w}));const rg=XL.utils.decode_range(ws['!ref']);const hd=data.length?Object.keys(data[0]):[];
+      for(let R=1;R<=rg.e.r;R++)hd.forEach((k,C)=>{const c=ws[XL.utils.encode_cell({r:R,c:C})];if(!c)return;if(money.includes(k))c.z='"$"#,##0';else if(pct.includes(k))c.z='0.0%';else if(c.t==='d')c.z='dd/mm/yyyy'});
+      ws['!autofilter']={ref:ws['!ref']};XL.utils.book_append_sheet(wb,ws,name)};
+    add('Inventario',cur.map(row),[11,12,18,28,8,11,18,16,13,15,15,12,45,30],['Total repuestos','Valor reposición'],['% de reposición']);
+    add('Resumen por mina',Object.values(g),[12,20,10,11,13,16,16],['Total repuestos'],[]);
+    add('Repuestos por máquina',rep,[11,12,18,28,9,32,16,9,15,14],['Precio unitario','Costo'],[]);
+    add('Todos los registros',all.map(row),[11,12,18,28,8,11,18,16,13,15,15,12,45,30],['Total repuestos','Valor reposición'],['% de reposición']);
+    if(reps.length)add('Reparaciones',reps,[11,18,12,28,12,18,12,12,15,45,30],['Total repuestos'],[]);
+    const st=new Date(),stamp=st.getFullYear()+'-'+String(st.getMonth()+1).padStart(2,'0')+'-'+String(st.getDate()).padStart(2,'0');
+    XL.writeFile(wb,`inventario-maquinas-${stamp}.xlsx`);
+    ixm(`Listo: ${cur.length} máquina${cur.length===1?'':'s'}${all.length>cur.length?` (${all.length} registros)`:''}${reps.length?` y ${reps.length} reparaci${reps.length===1?'ón':'ones'}`:''}.`);
+  }catch(e){ixm('No se pudo leer la hoja. Revisa la conexión.',true)}
+  finally{$('btnInvXls').disabled=false}
+};
 $('btnTest').onclick=async()=>{const u=$('hURL').value.trim();if(!u){$('testMsg').textContent='Pega primero la dirección.';return}
   $('testMsg').textContent='Probando…';
   try{const r=await fetch(u+(u.includes('?')?'&':'?')+'activo=__prueba__',{cache:'no-store'});const d=await r.json();$('testMsg').textContent=d.ok?'Conexión correcta.':'Respondió, pero no como se esperaba.'}
