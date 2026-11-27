@@ -66,6 +66,7 @@ function renderStage(){
   const pins=visible(e).map(p=>p.x==null?'':`<button class="pin ${isSel(p)?'a-rep':'a-ok'}" style="left:${n(p.x)}%;top:${n(p.y)}%" data-id="${esc(p.id)}" aria-label="${esc(p.plano)} ${esc(p.nombre)}">${esc(p.plano||'•')}</button>`).join('');
   st.innerHTML=`<div class="canvas" style="width:${V.zoom*100}%"><img src="${esc(e.plano)}" onerror="if(!this.dataset.f){this.dataset.f=1;this.src=this.getAttribute('src').split('/').pop()}" alt="Plano de ${esc(e.nombre)}" draggable="false">${pins}</div>`;
 }
+const shortName=t=>String(t||'').replace(/\s*\[[^\]]*\]/g,'').replace(/\s+No\s?\d+\b/gi,'').replace(/\s+/g,' ').trim()||String(t||'');
 function renderParts(){
   const e=eq(),all=visible(e),vis=listed(e),cur=e.moneda;
   [...$('sortSeg').children].forEach(b=>b.setAttribute('aria-pressed',b.dataset.s===V.sortBy));
@@ -81,11 +82,11 @@ function renderParts(){
     const cost=on?'<b>'+money(pr*q,cur)+'</b>':'<span class="muted">'+money(pr*q,cur)+'</span>';
     let head='';
     if(V.sortBy==='code'){const g=codeKey(p).slice(0,4);if(g!==lastG){lastG=g;const cnt=vis.filter(x=>codeKey(x).slice(0,4)===g).length;head=`<tr class="grp"><td colspan="4">Código ${esc(g)}… · ${cnt} ${cnt===1?'pieza':'piezas'}</td></tr>`}}
-    return head+`<tr class="part${on?' on':''}" data-id="${esc(p.id)}">
-      <td><span class="badge" style="border-color:var(--line)">${esc(p.plano||'·')}</span></td>
-      <td style="min-width:130px"><div class="pname">${hl(p.nombre)}</div><div class="psub">Cant. ${q}${p.codigo?' · '+hl(p.codigo):''}</div><div class="mcost num">${cost}</div></td>
-      <td><button type="button" class="rbtn" data-tog="${esc(p.id)}" aria-pressed="${on}">${on?'✓ Reemplazar':'Reemplazar'}</button></td>
-      <td class="r num">${cost}</td></tr>`}).join('');
+    return head+`<tr class="part${on?' on':''}" data-id="${esc(p.id)}" title="${esc(p.nombre)}">
+      <td class="cnum"><span class="badge" style="border-color:var(--line)">${esc(p.plano||'·')}</span></td>
+      <td class="cname"><div class="pname one">${hl(shortName(p.nombre))}</div><div class="psub one">Cant. ${q}${p.codigo?' · '+hl(p.codigo):''}</div></td>
+      <td class="ccost num">${cost}</td>
+      <td class="cchk"><span class="chk" data-tog="${esc(p.id)}" role="checkbox" aria-checked="${on}" aria-label="Reemplazar ${esc(p.nombre)}">${on?'✓':''}</span></td></tr>`}).join('');
 }
 function renderVerdict(){
   const e=eq(),r=compute(e),cur=e.moneda,pct=r.ratio===null?0:Math.min(r.ratio,100);
