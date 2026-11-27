@@ -180,3 +180,13 @@ tr.part.on .badge{background:var(--bad);color:#fff;border-color:var(--bad)!impor
 tr.grp td{background:var(--sunk);font:600 12px var(--f-mono);letter-spacing:.06em;color:var(--muted);padding:6px}
 mark{background:var(--mark);color:var(--mark-fg);padding:0 1px;border-radius:2px}
 .search input{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;min-height:42px}
+/* Lista compacta de piezas (app) */
+td.cnum{width:1%;padding-right:4px}
+td.cname{width:100%;max-width:0}
+.one{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+td.ccost,th.ccost{text-align:right;white-space:nowrap;width:1%}
+td.cchk{width:1%;padding-left:6px}
+.chk{width:24px;height:24px;border-radius:50%;border:1.5px solid var(--line);display:grid;place-items:center;font-weight:700;font-size:13px;color:#fff;background:transparent}
+tr.part:hover .chk{border-color:var(--bad)}
+tr.part.on .chk{background:var(--bad);border-color:var(--bad)}
+@media (max-width:600px){td.ccost{font-size:13px}.psub.one{font-size:11px}.pname.one{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;line-height:1.3}}
