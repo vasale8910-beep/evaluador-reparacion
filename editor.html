@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
-<link rel="stylesheet" href="estilos.css">
+<link rel="stylesheet" href="estilos.css?v=8">
 <style>
 .edbar{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin-inline:-16px;padding:10px 16px;background:var(--fg);color:var(--bg);font-size:13px}
 .edbar .btn{background:transparent;color:var(--bg);border-color:var(--muted)}
@@ -139,8 +139,18 @@ textarea{font-family:var(--f-mono);font-size:12.5px}
         <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn sm" id="btnTest">Probar conexión</button><span class="hint" id="testMsg"></span></div>
         <div style="border-top:1px solid var(--line);padding-top:12px;display:flex;flex-direction:column;gap:8px">
           <b style="font-size:14px">Inventario registrado hasta hoy</b>
-          <p class="hint" style="margin:0">Descarga en Excel todo lo que han registrado los usuarios: máquinas, repuestos por máquina, resumen por mina y reparaciones.</p>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" id="btnInvXls">Descargar inventario (Excel)</button><span class="hint" id="invXlsMsg"></span></div>
+          <p class="hint" style="margin:0">Descarga en Excel lo que han registrado los usuarios: máquinas, repuestos por máquina, resumen por mina y reparaciones. Deja los filtros vacíos para bajar todo.</p>
+          <div class="row">
+            <label class="f" style="grid-column:1/-1">Buscar N° de máquina, activo u OT<input type="search" id="xQ" autocomplete="off" placeholder="Ej.: 1089 o varios: 1089, 1102, 1150"></label>
+            <label class="f">Organización / mina<select id="xOrg"></select></label>
+            <label class="f">Equipo<select id="xEq"></select></label>
+            <label class="f">Estado<select id="xEst"><option value="">Todos</option><option>Operativa</option><option>En reparación</option><option>Fuera de servicio</option></select></label>
+            <label class="f">Decisión<select id="xDec"><option value="">Todas</option><option>Sin intervención</option><option>Reparar</option><option>Reemplazar equipo</option><option>Pendiente</option></select></label>
+            <label class="f">Desde<input type="date" id="xDe"></label>
+            <label class="f">Hasta<input type="date" id="xHa"></label>
+          </div>
+          <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="xSolo"> Solo máquinas que llevan repuestos</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center"><button class="btn primary" id="btnInvXls">Descargar inventario (Excel)</button><button class="btn" id="btnXClr">Limpiar filtros</button><span class="hint" id="invXlsMsg"></span></div>
         </div>
       </section>
 
@@ -186,6 +196,7 @@ function renderInfo(){
   renderAct();
   if(document.activeElement!==$('centrosTxt'))$('centrosTxt').value=centros().join('\n');
   if(document.activeElement!==$('orgsTxt'))$('orgsTxt').value=((Array.isArray(D.organizaciones)&&D.organizaciones.length)?D.organizaciones:['02 - Mina Silencio','04 - Mina Providencia','05 - Mina Sandra K']).join('\n');
+  fillXF();
   if(document.activeElement!==$('hURL'))$('hURL').value=D.historialURL||'';
   if(e.modelos)$('eqModel').innerHTML=e.modelos.map(x=>`<option ${x===e.modelo?'selected':''}>${esc(x)}</option>`).join('');
 }
@@ -293,6 +304,29 @@ function hWarn(){const u=$('hURL').value.trim(),m=$('testMsg');if(isSheetURL(u))
 $('hURL').addEventListener('input',()=>{if(hWarn())return;$('testMsg').textContent='';D.historialURL=$('hURL').value.trim();changed()});
 setTimeout(hWarn,300);
 /* ---- Descargar inventario en Excel ---- */
+const orgList=()=>((Array.isArray(D.organizaciones)&&D.organizaciones.length)?D.organizaciones:['02 - Mina Silencio','04 - Mina Providencia','05 - Mina Sandra K']).map(t=>{const m=String(t).match(/^\s*([^-–·]+?)\s*[-–·]\s*(.+)$/);
+  return m?{code:m[1].trim(),name:m[2].trim(),label:m[1].trim()+' · '+m[2].trim()}:{code:String(t).trim(),name:String(t).trim(),label:String(t).trim()}});
+function fillXF(){const o=$('xOrg').value,e=$('xEq').value;
+  $('xOrg').innerHTML='<option value="">Todas</option>'+orgList().map(g=>`<option value="${esc(g.code)}" ${g.code===o?'selected':''}>${esc(g.label)}</option>`).join('');
+  $('xEq').innerHTML='<option value="">Todos</option>'+D.equipos.map(q=>`<option value="${esc(q.id)}" ${q.id===e?'selected':''}>${esc(q.nombre)}</option>`).join('')}
+/* Filtros de la descarga: el buscador acepta varios valores y busca en N° de máquina, activo y OT */
+function xFilters(){
+  const q=$('xQ').value,o=$('xOrg').value,eqId=$('xEq').value,est=$('xEst').value,dec=$('xDec').value,de=$('xDe').value,ha=$('xHa').value,solo=$('xSolo').checked;
+  const og=orgList().find(x=>x.code===o),e=D.equipos.find(x=>x.id===eqId);
+  const toks=q.split(/[,;\s]+/).map(t=>t.trim().toUpperCase()).filter(Boolean);
+  const hit=vals=>!toks.length||toks.some(t=>vals.some(v=>String(v??'').toUpperCase().includes(t)));
+  const inDate=x=>{const f=String(x.fecha).slice(0,10);return (!de||f>=de)&&(!ha||f<=ha)};
+  const fd=s=>new Date(s+'T12:00').toLocaleDateString('es-CO');
+  const label=[toks.length?['Búsqueda',toks.join(', ')]:null,og?['Organización / mina',og.label]:null,e?['Equipo',e.nombre]:null,est?['Estado',est]:null,dec?['Decisión',dec]:null,
+    de?['Desde',fd(de)]:null,ha?['Hasta',fd(ha)]:null,solo?['Solo con repuestos','Sí']:null].filter(Boolean);
+  const slug=[toks.length?'maq-'+toks.slice(0,3).join('-'):'',og?og.code:''].filter(Boolean).join('-').replace(/[^\w-]+/g,'');
+  return {label,slug,inDate,
+    inv:x=>(!o||x.organizacion===o)&&(!eqId||x.equipoId===eqId)&&(!est||x.estado===est)&&(!dec||x.decision===dec)&&(!solo||n(x.total)>0)&&hit([x.numero,x.activo,x.ot]),
+    rep:x=>inDate(x)&&(!og||x.centro===og.name)&&(!e||x.equipoId===eqId||x.equipo===e.nombre)&&(!dec||x.decision===dec)&&(!solo||n(x.total)>0)
+      &&hit([x.activo,x.ot,(String(x.observaciones||'').match(/M[aá]quina (\d+)/)||[])[1]])};
+}
+$('btnXClr').onclick=()=>{['xQ','xDe','xHa'].forEach(k=>$(k).value='');['xOrg','xEq','xEst','xDec'].forEach(k=>$(k).selectedIndex=0);$('xSolo').checked=false;ixm('')};
+$('xQ').addEventListener('keydown',ev=>{if(ev.key==='Enter')$('btnInvXls').click()});
 function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,ko)=>{const sc=document.createElement('script');
   sc.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';sc.onload=()=>ok(window.XLSX);sc.onerror=()=>ko(new Error('xlsx'));document.head.appendChild(sc)})}
 function ixm(t,bad){$('invXlsMsg').textContent=t;$('invXlsMsg').style.color=bad?'var(--bad)':''}
@@ -305,10 +339,12 @@ $('btnInvXls').onclick=async()=>{
     const d=await (await fetch(q+'inventario=1',{cache:'no-store'})).json();
     if(!d.inventario){ixm('Actualiza el código de Apps Script a la versión nueva.',true);return}
     let h={rows:[]};try{h=await (await fetch(q+'todos=1',{cache:'no-store'})).json()}catch(e){}
-    const all=(d.rows||[]).slice().sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
-    if(!all.length&&!(h.rows||[]).length){ixm('Todavía no hay registros.',true);return}
-    const last={};all.forEach(x=>{last[x.organizacion+'|'+x.numero+'|'+x.equipoId]=x});
-    const cur=Object.values(last).sort((a,b)=>String(a.organizacion).localeCompare(String(b.organizacion))||String(a.numero).localeCompare(String(b.numero)));
+    const F=xFilters();
+    const dated=(d.rows||[]).filter(F.inDate).sort((a,b)=>new Date(a.fecha)-new Date(b.fecha));
+    const last={};dated.forEach(x=>{last[x.organizacion+'|'+x.numero+'|'+x.equipoId]=x});
+    const all=dated.filter(F.inv),hr=(h.rows||[]).filter(F.rep);
+    if(!all.length&&!hr.length){ixm(F.label.length?'No hay registros con esos filtros.':'Todavía no hay registros.',true);return}
+    const cur=Object.values(last).filter(F.inv).sort((a,b)=>String(a.organizacion).localeCompare(String(b.organizacion))||String(a.numero).localeCompare(String(b.numero)));
     const row=x=>({'N° máquina':String(x.numero),'Organización':String(x.organizacion),'Mina':x.centro||'','Equipo':x.equipo||'','Modelo':x.modelo||'','Fecha':new Date(x.fecha),
       'Responsable':x.responsable||'','Estado':x.estado||'','Decisión':x.decision||'','Dictamen':x.dictamen||'','N° activo SAP':String(x.activo||''),'OT / aviso':String(x.ot||''),'Total repuestos':n(x.total),'Valor reposición':n(x.valorReposicion),
       '% de reposición':x.pct===''||x.pct==null?'':n(x.pct)/100,'Repuestos':x.piezas||'','Observaciones':x.observaciones||''});
@@ -316,7 +352,7 @@ $('btnInvXls').onclick=async()=>{
       ps.forEach(p=>rep.push({'N° máquina':String(x.numero),'Organización':String(x.organizacion),'Mina':x.centro||'','Equipo':x.equipo||'','N° plano':String(p.n),'Repuesto':p.nombre,'Código':String(p.codigo||''),'Cantidad':n(p.cant),'Precio unitario':n(p.precio),'Costo':n(p.precio)*n(p.cant)}))});
     const g={};cur.forEach(x=>{const k=x.organizacion+'|'+x.centro;const a=g[k]||(g[k]={'Organización':String(x.organizacion),'Mina':x.centro||'','Máquinas':0,'Operativas':0,'En reparación':0,'Fuera de servicio':0,'Total repuestos':0});
       a['Máquinas']++;a['Total repuestos']+=n(x.total);if(a[x.estado]!=null)a[x.estado]++});
-    const reps=(h.rows||[]).map(x=>({'Fecha':new Date(x.fecha),'Centro de trabajo':x.centro||'','N° activo':String(x.activo),'Equipo':x.equipo||'','OT / aviso':String(x.ot||''),'Responsable':x.responsable||'','Decisión':x.decision||'','Dictamen':x.dictamen||'','Total repuestos':n(x.total),'Piezas':x.piezas||'','Observaciones':x.observaciones||''}));
+    const reps=hr.map(x=>({'Fecha':new Date(x.fecha),'Centro de trabajo':x.centro||'','N° activo':String(x.activo),'Equipo':x.equipo||'','OT / aviso':String(x.ot||''),'Responsable':x.responsable||'','Decisión':x.decision||'','Dictamen':x.dictamen||'','Total repuestos':n(x.total),'Piezas':x.piezas||'','Observaciones':x.observaciones||''}));
     const XL=await loadXLSX(),wb=XL.utils.book_new();
     const add=(name,data,cols,money,pct)=>{const ws=XL.utils.json_to_sheet(data.length?data:[{'Sin datos':''}],{cellDates:true});
       ws['!cols']=cols.map(w=>({wch:w}));const rg=XL.utils.decode_range(ws['!ref']);const hd=data.length?Object.keys(data[0]):[];
@@ -327,8 +363,9 @@ $('btnInvXls').onclick=async()=>{
     add('Repuestos por máquina',rep,[11,12,18,28,9,32,16,9,15,14],['Precio unitario','Costo'],[]);
     add('Todos los registros',all.map(row),[11,12,18,28,8,11,18,16,16,13,14,12,15,15,12,45,30],['Total repuestos','Valor reposición'],['% de reposición']);
     if(reps.length)add('Reparaciones',reps,[11,18,12,28,12,18,12,12,15,45,30],['Total repuestos'],[]);
+    if(F.label.length){const ws=XL.utils.aoa_to_sheet([['Filtros aplicados',''],...F.label,[],['Generado',new Date().toLocaleString('es-CO')]]);ws['!cols']=[{wch:22},{wch:40}];XL.utils.book_append_sheet(wb,ws,'Filtros')}
     const st=new Date(),stamp=st.getFullYear()+'-'+String(st.getMonth()+1).padStart(2,'0')+'-'+String(st.getDate()).padStart(2,'0');
-    XL.writeFile(wb,`inventario-maquinas-${stamp}.xlsx`);
+    XL.writeFile(wb,`inventario-maquinas${F.slug?'-'+F.slug:''}-${stamp}.xlsx`);
     ixm(`Listo: ${cur.length} máquina${cur.length===1?'':'s'}${all.length>cur.length?` (${all.length} registros)`:''}${reps.length?` y ${reps.length} reparaci${reps.length===1?'ón':'ones'}`:''}.`);
   }catch(e){ixm('No se pudo leer la hoja. Revisa la conexión.',true)}
   finally{$('btnInvXls').disabled=false}
