@@ -72,6 +72,39 @@
     </div>
 
     <div class="col a-more">
+      <section class="panel" id="invPanel">
+        <h2><span>Inventario de máquinas</span><span class="muted num" id="invCount" style="font-size:14px"></span></h2>
+        <p class="hint" style="margin:0">Elige el equipo, marca en el plano los repuestos que necesita (si los hay) y registra la máquina.</p>
+        <div class="notice" id="invOff" style="margin:0" hidden>Falta conectar la hoja de Google del inventario. El administrador la activa desde el editor.</div>
+        <div class="row">
+          <label class="f">N° de máquina<input type="text" id="iNum" inputmode="numeric" maxlength="4" placeholder="Ej.: 0427" autocomplete="off"></label>
+          <label class="f">Organización<select id="iOrg"></select></label>
+          <label class="f" style="grid-column:1/-1">Centro de trabajo / mina<select id="iCentro"></select></label>
+          <label class="f">Responsable<input type="text" id="iResp" autocomplete="name"></label>
+          <label class="f">Estado<select id="iEstado"><option>Operativa</option><option>En reparación</option><option>Fuera de servicio</option></select></label>
+          <label class="f" style="grid-column:1/-1">Observaciones<textarea id="iObs" rows="2"></textarea></label>
+        </div>
+        <div class="invsum" id="invSum"></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn primary" id="btnInv">Guardar en inventario</button>
+          <span class="hint" id="iMsg"></span>
+        </div>
+        <div id="invRecent"></div>
+      </section>
+      <section class="panel" id="repPanel">
+        <h2>Informe de inventario</h2>
+        <p class="hint" style="margin:0">Reúne las máquinas registradas por todos los usuarios. Se abre listo para imprimir o guardar como PDF.</p>
+        <div class="row">
+          <label class="f">Organización<select id="pOrg"></select></label>
+          <label class="f">Centro de trabajo<select id="pCentro"></select></label>
+          <label class="f">Desde<input type="date" id="pDesde"></label>
+          <label class="f">Hasta<input type="date" id="pHasta"></label>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button class="btn primary" id="btnRep">Ver informe para imprimir</button>
+          <span class="hint" id="pMsg"></span>
+        </div>
+      </section>
       <section class="panel" id="regPanel" hidden>
         <h2>Registrar reparación</h2>
         <div class="row">
@@ -113,6 +146,7 @@
   </div>
 </div>
 <div class="dock" id="dock"></div>
+<div id="report" hidden></div>
 <script src="app.js"></script>
 </body>
 </html>
