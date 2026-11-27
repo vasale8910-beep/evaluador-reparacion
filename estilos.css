@@ -202,7 +202,6 @@ body.app .wrap{max-width:1840px}
 .eqcard select option{color:#1b2329;background:#fff}
 .appgrid{display:grid;gap:20px;align-items:start;grid-template-columns:minmax(0,1fr) 400px;grid-template-areas:"plano side" "parts more"}
 .a-plano{grid-area:plano}.a-parts{grid-area:parts}.a-side{grid-area:side}.a-more{grid-area:more}
-@media (min-width:901px){.a-side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}}
 @media (max-width:1150px) and (min-width:901px){.appgrid{grid-template-columns:minmax(0,1fr) 340px}}
 @media (max-width:900px){.appgrid{grid-template-columns:minmax(0,1fr);grid-template-areas:"plano" "parts" "side" "more"}.apphead h1{font-size:24px}.apphead p{display:none}.eqcard{width:100%}}
 body.app .stage{max-height:calc(100vh - 150px)}
