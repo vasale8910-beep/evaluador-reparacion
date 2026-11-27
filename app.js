@@ -146,37 +146,15 @@ function renderAll(){renderEqSelect();renderInfo();renderStage();renderParts();r
 const HURL=()=>String(DATA.historialURL||'').trim();
 const CENTROS=()=>(Array.isArray(DATA.centros)&&DATA.centros.length)?DATA.centros:['Mina Providencia','Mina Sandra K','Mina Silencio'];
 function renderReg(){
-  const on=!!HURL();$('regPanel').hidden=!on;$('expPanel').hidden=!on;if(!on){$('histPanel').hidden=true;return}
+  const on=!!HURL();$('expPanel').hidden=!on;if(!on){$('histPanel').hidden=true;return}
   const xc=$('xCentro').value,xe=$('xEquipo').value;
   $('xCentro').innerHTML='<option value="">Todos</option>'+CENTROS().map(c=>`<option ${c===xc?'selected':''}>${esc(c)}</option>`).join('');
   $('xEquipo').innerHTML='<option value="">Todos</option>'+DATA.equipos.map(e=>`<option value="${esc(e.id)}" ${e.id===xe?'selected':''}>${esc(e.nombre)}</option>`).join('');
-  const cs=CENTROS();if(!cs.includes(V.centro))V.centro=cs[0];
-  $('rCentro').innerHTML=cs.map(c=>`<option ${c===V.centro?'selected':''}>${esc(c)}</option>`).join('');
-  const e=eq();$('activosList').innerHTML=(e.activos||[]).filter(a=>!a.centro||a.centro===V.centro).map(a=>`<option value="${esc(a.numero)}">${esc(a.descripcion||'')}</option>`).join('');
-  if(!$('rResp').value)$('rResp').value=V.resp||'';
 }
-function msg(t,bad){$('rMsg').textContent=t;$('rMsg').style.color=bad?'var(--bad)':''}
-function payload(){
-  const e=eq(),r=compute(e),sel=visible(e).filter(isSel);
-  return {centro:$('rCentro').value,activo:$('rActivo').value.trim().toUpperCase(),equipo:e.nombre,equipoId:e.id,ot:$('rOT').value.trim(),responsable:$('rResp').value.trim(),
-    decision:$('rDec').value,dictamen:r.label,total:Math.round(r.repair),valorReposicion:r.nv,pct:r.ratio===null?'':+r.ratio.toFixed(1),umbral:r.th,
-    piezas:sel.map(p=>`${p.plano} ${p.nombre} x${qtyOf(p,e)}`).join('; '),observaciones:$('rObs').value.trim()};
-}
-async function saveHist(){
-  const d=payload();
-  if(!d.activo){msg('Escribe el número de activo.',true);$('rActivo').focus();return}
-  if(!d.piezas){msg('Marca al menos una pieza.',true);return}
-  if(!d.responsable){msg('Escribe quién registra.',true);$('rResp').focus();return}
-  V.resp=d.responsable;saveV();
-  $('btnSave').disabled=true;msg('Guardando…');
-  const body=JSON.stringify(d);
-  try{await fetch(HURL(),{method:'POST',body,headers:{'Content-Type':'text/plain;charset=utf-8'}})}
-  catch(err){try{await fetch(HURL(),{method:'POST',body,mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'}})}catch(e2){$('btnSave').disabled=false;msg('No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',true);return}}
-  $('btnSave').disabled=false;msg('Reparación guardada en el historial.');
-  $('rOT').value='';$('rObs').value='';loadHist();
-}
+/* Clave del historial de una máquina: N° de activo SAP si se escribió; si no, el N° de máquina */
+const histKey=()=>($('iActivo').value.trim()||$('iNum').value.trim()).toUpperCase();
 async function loadHist(){
-  const a=$('rActivo').value.trim().toUpperCase();if(!a){msg('Escribe el número de activo.',true);return}
+  const a=histKey();if(!a){imsg('Escribe el N° de máquina o el N° de activo.',true);return}
   $('histPanel').hidden=false;$('histTitle').textContent=a;$('histRows').innerHTML='<tr><td colspan="3" class="muted">Cargando…</td></tr>';$('histSum').innerHTML='';
   try{
     const r=await fetch(HURL()+(HURL().includes('?')?'&':'?')+'activo='+encodeURIComponent(a),{cache:'no-store'});
@@ -193,7 +171,6 @@ async function loadHist(){
       <td class="num" style="text-align:right;white-space:nowrap">${money(n(x.total),cur)}</td></tr>`}).join('');
   }catch(err){$('histRows').innerHTML='<tr><td colspan="3" class="muted">No se pudo leer el historial. Revisa la conexión.</td></tr>'}
 }
-$('btnSave').onclick=saveHist;
 /* ---------- Inventario de máquinas (Google Sheets vía Apps Script, pestaña «Inventario») ---------- */
 /* Cada organización es una mina: «02 - Mina Silencio» → código 02, mina Mina Silencio */
 const ORG_DEF=['02 - Mina Silencio','04 - Mina Providencia','05 - Mina Sandra K'];
@@ -205,13 +182,16 @@ function orgOpts(cur,all){return (all?'<option value="">'+all+'</option>':'')+OR
 function renderInv(){
   const on=!!HURL();$('invOff').hidden=on;$('btnInv').disabled=!on;$('btnRep').disabled=!on;
   if(!ORGS().some(o=>o.code===V.org))V.org=ORGS()[0].code;
-  $('iOrg').innerHTML=orgOpts(V.org);
+  $('iOrg').innerHTML=orgOpts(V.org);renderActivos();
   const po=$('pOrg').value;$('pOrg').innerHTML=orgOpts(po,'Todas');
   if(!$('iResp').value)$('iResp').value=V.resp||'';
   renderInvSum();renderRecent();
 }
+function renderActivos(){const e=eq(),og=ORGS().find(o=>o.code===$('iOrg').value)||ORGS()[0];
+  $('activosList').innerHTML=(e.activos||[]).filter(a=>!a.centro||a.centro===og.name).map(a=>`<option value="${esc(a.numero)}">${esc(a.descripcion||'')}</option>`).join('')}
 function renderInvSum(){
   const e=eq(),r=compute(e);
+  const dec=$('iDec');if(r.count>0&&dec.value==='Sin intervención')dec.value='Reparar';else if(!r.count&&dec.value==='Reparar')dec.value='Sin intervención';
   $('invSum').innerHTML=`<div><span>Equipo</span><b>${esc(e.nombre)}${modelOf(e)?' · modelo '+esc(modelOf(e)):''}</b></div>
     <div><span>Repuestos a cambiar</span><b class="num">${r.count} · ${money(r.repair,e.moneda)}</b></div>
     <div><span>Dictamen</span><b class="v-${r.repair>0?r.v:'none'}">${r.repair>0?esc(r.label):'Sin repuestos'}</b></div>`;
@@ -227,7 +207,8 @@ async function saveInv(){
   if(!/^\d{4}$/.test(num)){imsg('El N° de máquina debe tener 4 dígitos.',true);$('iNum').focus();return}
   const resp=$('iResp').value.trim();if(!resp){imsg('Escribe quién registra.',true);$('iResp').focus();return}
   const og=ORGS().find(o=>o.code===$('iOrg').value)||ORGS()[0];
-  const d={tipo:'inventario',numero:num,organizacion:og.code,centro:og.name,equipo:e.nombre,equipoId:e.id,modelo:modelOf(e)||'',
+  const activo=$('iActivo').value.trim().toUpperCase(),ot=$('iOT').value.trim(),decision=$('iDec').value;
+  const d={tipo:'inventario',numero:num,organizacion:og.code,centro:og.name,activo,ot,decision,equipo:e.nombre,equipoId:e.id,modelo:modelOf(e)||'',
     responsable:resp,estado:$('iEstado').value,dictamen:r.repair>0?r.label:'Sin repuestos',total:Math.round(r.repair),valorReposicion:r.nv,
     pct:r.ratio===null||!r.repair?'':+r.ratio.toFixed(1),umbral:r.th,moneda:e.moneda||'COP',
     piezas:sel.map(p=>`${p.plano} ${shortName(p.nombre)} x${qtyOf(p,e)}`).join('; '),
@@ -240,9 +221,16 @@ async function saveInv(){
   const body=JSON.stringify(d);
   try{await fetch(HURL(),{method:'POST',body,headers:{'Content-Type':'text/plain;charset=utf-8'}})}
   catch(err){try{await fetch(HURL(),{method:'POST',body,mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'}})}catch(e2){$('btnInv').disabled=false;imsg('No se pudo guardar. Revisa la conexión e inténtalo de nuevo.',true);return}}
+  /* Si lleva repuestos, también queda en el historial de reparaciones (pestaña Historial) */
+  if(r.repair>0){
+    const h=JSON.stringify({centro:og.name,activo:activo||num,equipo:e.nombre,equipoId:e.id,ot,responsable:resp,decision,dictamen:r.label,total:Math.round(r.repair),
+      valorReposicion:r.nv,pct:r.ratio===null?'':+r.ratio.toFixed(1),umbral:r.th,piezas:d.piezas,observaciones:'Máquina '+num+(d.observaciones?' · '+d.observaciones:'')});
+    try{await fetch(HURL(),{method:'POST',body:h,headers:{'Content-Type':'text/plain;charset=utf-8'}})}
+    catch(err){try{await fetch(HURL(),{method:'POST',body:h,mode:'no-cors',headers:{'Content-Type':'text/plain;charset=utf-8'}})}catch(e2){}}
+  }
   const R=recent();R.unshift({num,org:d.organizacion,centro:d.centro,equipo:e.nombre,equipoId:e.id,total:d.total,dictamen:d.dictamen,fecha:new Date().toISOString()});ls.set(RKEY,R.slice(0,200));
-  $('btnInv').disabled=false;imsg(`Máquina ${num} registrada. Lista para la siguiente.`);
-  $('iNum').value='';$('iObs').value='';$('iEstado').selectedIndex=0;
+  $('btnInv').disabled=false;imsg(`Máquina ${num} registrada${r.repair>0?' en el inventario y en el historial de reparaciones':''}. Lista para la siguiente.`);
+  $('iNum').value='';$('iObs').value='';$('iActivo').value='';$('iOT').value='';$('iEstado').selectedIndex=0;$('iDec').selectedIndex=0;$('histPanel').hidden=true;
   e.piezas.forEach(p=>delete V.sel[p.id]);BUB=null;saveV();renderStage();renderParts();renderVerdict();renderRecent();$('iNum').focus();
 }
 function pmsg(t,bad){$('pMsg').textContent=t;$('pMsg').style.color=bad?'var(--bad)':''}
@@ -304,7 +292,7 @@ function showReport(rows,f){
   $('report').hidden=false;document.body.classList.add('printing');scrollTo(0,0);
   $('rpPrint').onclick=()=>window.print();$('rpClose').onclick=()=>{$('report').hidden=true;document.body.classList.remove('printing')};
 }
-$('btnInv').onclick=saveInv;$('btnRep').onclick=openReport;
+$('btnInv').onclick=saveInv;$('btnRep').onclick=openReport;$('iOrg').addEventListener('change',renderActivos);
 $('iNum').addEventListener('input',ev=>{const v=ev.target.value.replace(/\D/g,'').slice(0,4);if(v!==ev.target.value)ev.target.value=v});
 
 function loadXLSX(){return window.XLSX?Promise.resolve(window.XLSX):new Promise((ok,ko)=>{const sc=document.createElement('script');
@@ -348,10 +336,12 @@ $('btnExport').onclick=async()=>{
   }catch(err){xmsg('No se pudo leer el historial. Revisa la conexión.',true)}
   finally{$('btnExport').disabled=false}
 };
-$('rCentro').onchange=ev=>{V.centro=ev.target.value;saveV();renderReg()};
-$('rActivo').addEventListener('change',()=>{const a=$('rActivo').value.trim().toUpperCase();
-  for(const e of DATA.equipos){const f=(e.activos||[]).find(x=>x.numero===a);
-    if(f){if(f.centro&&f.centro!==V.centro){V.centro=f.centro;saveV()}if(e.id!==eq().id){V.current=e.id;saveV();renderAll();$('rActivo').value=a}else renderReg();return}}});
+/* Al escribir un N° de activo conocido, se elige solo su equipo y su mina */
+$('iActivo').addEventListener('change',()=>{const a=$('iActivo').value.trim().toUpperCase();
+  for(const e of DATA.equipos){const f=(e.activos||[]).find(x=>String(x.numero).toUpperCase()===a);
+    if(f){const og=ORGS().find(o=>o.name===f.centro);if(og){V.org=og.code;$('iOrg').value=og.code;saveV()}
+      if(e.id!==eq().id){const keep={n:$('iNum').value,r:$('iResp').value,o:$('iOT').value,s:$('iObs').value};V.current=e.id;saveV();renderAll();$('iActivo').value=a;$('iNum').value=keep.n;$('iResp').value=keep.r;$('iOT').value=keep.o;$('iObs').value=keep.s}
+      else renderActivos();return}}});
 $('btnHist').onclick=loadHist;
 
 $('eqSelect').onchange=ev=>{V.current=ev.target.value;BUB=null;saveV();renderAll()};
