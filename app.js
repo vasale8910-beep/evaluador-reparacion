@@ -199,7 +199,10 @@ function renderInvSum(){
 }
 function renderRecent(){
   const R=recent();$('invCount').textContent=R.length?R.length+' en este dispositivo':'';
-  $('invRecent').innerHTML=R.length?`<div class="hint" style="margin-bottom:4px">Últimas registradas desde aquí</div><div class="tablewrap"><table><tbody>${R.slice(0,8).map(x=>`<tr><td class="num"><b>${esc(x.num)}</b></td><td><div class="pname one">${esc(x.equipo)}</div><div class="psub one">${esc(x.org)} · ${esc(x.centro)}</div></td><td class="ccost num">${money(n(x.total),'COP')}</td></tr>`).join('')}</tbody></table></div>`:'';
+  $('invRecent').innerHTML=R.length?`<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px"><span class="hint" style="flex:1">Últimas registradas desde aquí</span><button class="btn sm" id="btnRecClr" title="Solo borra esta lista y el contador de este dispositivo; no toca la hoja de Google">Poner en cero</button></div><div class="tablewrap"><table><tbody>${R.slice(0,8).map(x=>`<tr><td class="num"><b>${esc(x.num)}</b></td><td><div class="pname one">${esc(x.equipo)}</div><div class="psub one">${esc(x.org)} · ${esc(x.centro)}</div></td><td class="ccost num">${money(n(x.total),'COP')}</td></tr>`).join('')}</tbody></table></div>`:'';
+  /* Poner en cero: dos toques para evitar borrarlo por accidente. Solo afecta este dispositivo */
+  const b=$('btnRecClr');if(b)b.onclick=()=>{if(!b.dataset.ok){b.dataset.ok='1';b.textContent='¿Seguro? Toca otra vez';setTimeout(()=>{if(b.isConnected){delete b.dataset.ok;b.textContent='Poner en cero'}},4000);return}
+    ls.set(RKEY,[]);renderRecent();imsg('Contador en cero en este dispositivo. Los registros de la hoja no se borraron.')};
 }
 function imsg(t,bad){$('iMsg').textContent=t;$('iMsg').style.color=bad?'var(--bad)':''}
 async function saveInv(){
