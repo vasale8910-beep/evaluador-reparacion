@@ -42,10 +42,14 @@ function hl(text){const q=norm(Q).trim();if(!q)return esc(text);let out=esc(text
   q.split(/\s+/).filter(w=>w.length>1).forEach(w=>{const i=norm(text).indexOf(w);if(i>=0){const raw=String(text).substr(i,w.length);out=out.replace(esc(raw),'<mark>'+esc(raw)+'</mark>')}});return out}
 const isSel=p=>!!V.sel[p.id];
 function toggleSel(p){if(isSel(p))delete V.sel[p.id];else V.sel[p.id]=true;saveV();renderStage();renderParts();renderVerdict()}
+/* Cantidad a reemplazar: por defecto todas las que lleva la máquina; el usuario la puede bajar (mín. 1) */
+function selQty(p,e){const max=qtyOf(p,e),v=V.sel[p.id];return typeof v==='number'?Math.max(1,Math.min(max,v)):max}
+function setQty(p,d){const e=eq(),max=qtyOf(p,e);if(!isSel(p))return;const q=Math.max(1,Math.min(max,selQty(p,e)+d));V.sel[p.id]=q===max?true:q;saveV();renderStage();renderParts();renderVerdict()}
+const stepper=(p,e)=>{const q=selQty(p,e),max=qtyOf(p,e);return max>1?`<span class="qstep" data-qid="${esc(p.id)}"><button type="button" data-qd="-1" ${q<=1?'disabled':''} aria-label="Una menos">−</button><b class="num">${q}</b><button type="button" data-qd="1" ${q>=max?'disabled':''} aria-label="Una más">+</button><span class="muted">de ${max}</span></span>`:''};
 
 function compute(e){
   const vis=visible(e).filter(isSel);
-  const repair=vis.reduce((s,p)=>s+n(p.precio)*qtyOf(p,e),0);
+  const repair=vis.reduce((s,p)=>s+n(p.precio)*selQty(p,e),0);
   const nv=n(e.valorReposicion), th=n(e.umbral)||60;
   const ratio=nv>0?repair/nv*100:null;
   let v='warn',label='Falta valor del equipo';
@@ -75,9 +79,9 @@ function renderStage(){
 function renderBub(){
   const b=$('bub');if(!b)return;const e=eq(),p=BUB&&visible(e).find(x=>x.id===BUB);
   if(!p||p.x==null){b.hidden=true;return}
-  const q=qtyOf(p,e),on=isSel(p);
+  const on=isSel(p),q=on?selQty(p,e):qtyOf(p,e),max=qtyOf(p,e);
   b.innerHTML=`<div class="bub-h"><span class="badge${on?' on':''}">${esc(p.plano||'·')}</span><b>${esc(shortName(p.nombre))}</b><button type="button" class="bub-x" data-bx aria-label="Cerrar">×</button></div>
-    <div class="bub-s num">${p.codigo?esc(p.codigo)+' · ':''}Cant. ${q}</div>
+    <div class="bub-s num">${p.codigo?esc(p.codigo)+' · ':''}Lleva ${max}</div>${on&&max>1?'<div class="bub-q">Cambiar '+stepper(p,e)+'</div>':''}
     <div class="bub-c num">${money(n(p.precio)*q,e.moneda)}</div>
     <button type="button" class="bub-t${on?' on':''}" data-bt>${on?'✓ Se reemplaza · quitar':'Marcar para reemplazar'}</button>`;
   b.hidden=false;placeBub();
@@ -104,13 +108,13 @@ function renderParts(){
   if(!all.length){$('partRows').innerHTML='<tr><td colspan="4" class="muted" style="padding:18px 6px">Este equipo aún no tiene piezas con precio.</td></tr>';return}
   if(!vis.length){$('partRows').innerHTML=`<tr><td colspan="4" class="muted" style="padding:18px 6px">${V.only==='sel'&&!Q?'Aún no marcas piezas para reemplazar.':'Ningún repuesto coincide con «'+esc(Q)+'».'}</td></tr>`;return}
   let lastG=null;
-  $('partRows').innerHTML=vis.map(p=>{const q=qtyOf(p,e),pr=n(p.precio),on=isSel(p);
+  $('partRows').innerHTML=vis.map(p=>{const on=isSel(p),max=qtyOf(p,e),q=on?selQty(p,e):max,pr=n(p.precio);
     const cost=on?'<b>'+money(pr*q,cur)+'</b>':'<span class="muted">'+money(pr*q,cur)+'</span>';
     let head='';
     if(V.sortBy==='code'){const g=codeKey(p).slice(0,4);if(g!==lastG){lastG=g;const cnt=vis.filter(x=>codeKey(x).slice(0,4)===g).length;head=`<tr class="grp"><td colspan="4">Código ${esc(g)}… · ${cnt} ${cnt===1?'pieza':'piezas'}</td></tr>`}}
     return head+`<tr class="part${on?' on':''}" data-id="${esc(p.id)}" title="${esc(p.nombre)}">
       <td class="cnum"><span class="badge" style="border-color:var(--line)">${esc(p.plano||'·')}</span></td>
-      <td class="cname"><div class="pname one">${hl(shortName(p.nombre))}</div><div class="psub one">Cant. ${q}${p.codigo?' · '+hl(p.codigo):''}</div></td>
+      <td class="cname"><div class="pname one">${hl(shortName(p.nombre))}</div><div class="psub one">Cant. ${max}${p.codigo?' · '+hl(p.codigo):''}</div>${on&&max>1?'<div class="qline">Cambiar '+stepper(p,e)+'</div>':''}</td>
       <td class="ccost num">${cost}</td>
       <td class="cchk"><span class="chk" data-tog="${esc(p.id)}" role="checkbox" aria-checked="${on}" aria-label="Reemplazar ${esc(p.nombre)}">${on?'✓':''}</span></td></tr>`}).join('');
 }
@@ -215,8 +219,8 @@ async function saveInv(){
   const d={tipo:'inventario',numero:num,organizacion:og.code,centro:og.name,activo,ot,decision,equipo:e.nombre,equipoId:e.id,modelo:modelOf(e)||'',
     responsable:resp,estado:$('iEstado').value,dictamen:r.repair>0?r.label:'Sin repuestos',total:Math.round(r.repair),valorReposicion:r.nv,
     pct:r.ratio===null||!r.repair?'':+r.ratio.toFixed(1),umbral:r.th,moneda:e.moneda||'COP',
-    piezas:sel.map(p=>`${p.plano} ${shortName(p.nombre)} x${qtyOf(p,e)}`).join('; '),
-    piezasJSON:JSON.stringify(sel.map(p=>({n:p.plano,nombre:shortName(p.nombre),codigo:p.codigo||'',cant:qtyOf(p,e),precio:n(p.precio)}))),
+    piezas:sel.map(p=>`${p.plano} ${shortName(p.nombre)} x${selQty(p,e)}`).join('; '),
+    piezasJSON:JSON.stringify(sel.map(p=>({n:p.plano,nombre:shortName(p.nombre),codigo:p.codigo||'',cant:selQty(p,e),precio:n(p.precio)}))),
     observaciones:$('iObs').value.trim()};
   const dup=recent().find(x=>x.num===num&&x.org===d.organizacion&&x.equipoId===e.id);
   if(dup&&!confirm(`La máquina ${num} (${d.organizacion}) ya se registró desde aquí el ${new Date(dup.fecha).toLocaleDateString('es-CO')}. ¿Registrarla otra vez? En el informe queda la más reciente.`))return;
@@ -374,13 +378,15 @@ $('qClear').onclick=()=>{Q='';$('q').value='';renderParts();$('q').focus()};
 $('viewSeg').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;V.only=b.dataset.v;saveV();renderParts()});
 $('btnClearSel').onclick=()=>{eq().piezas.forEach(p=>delete V.sel[p.id]);saveV();renderStage();renderParts();renderVerdict()};
 $('bub').addEventListener('click',ev=>{
+  const qd=ev.target.closest('[data-qd]');if(qd){const p=eq().piezas.find(x=>x.id===BUB);if(p)setQty(p,+qd.dataset.qd);return}
   if(ev.target.closest('[data-bx]')){BUB=null;renderStage();return}
   if(ev.target.closest('[data-bt]')){const p=eq().piezas.find(x=>x.id===BUB);if(p)toggleSel(p)}});
 $('stage').addEventListener('scroll',placeBub);
 $('stage').addEventListener('click',ev=>{
   const pin=ev.target.closest('.pin');BUB=pin&&pin.dataset.id!==BUB?pin.dataset.id:null;renderStage()});
 document.addEventListener('keydown',ev=>{if(ev.key==='Escape'&&BUB){BUB=null;renderStage()}});
-$('partRows').addEventListener('click',ev=>{const tr=ev.target.closest('[data-tog]')||ev.target.closest('tr.part');if(!tr)return;const id=tr.dataset.tog||tr.dataset.id;toggleSel(eq().piezas.find(p=>p.id===id));
+$('partRows').addEventListener('click',ev=>{const qd=ev.target.closest('[data-qd]');if(qd){const p=eq().piezas.find(x=>x.id===qd.closest('[data-qid]').dataset.qid);if(p)setQty(p,+qd.dataset.qd);return}
+  if(ev.target.closest('.qstep'))return;const tr=ev.target.closest('[data-tog]')||ev.target.closest('tr.part');if(!tr)return;const id=tr.dataset.tog||tr.dataset.id;toggleSel(eq().piezas.find(p=>p.id===id));
   const pe=$('stage').querySelector(`.pin[data-id="${CSS.escape(id)}"]`);if(pe){pe.classList.add('flash');setTimeout(()=>pe.classList.remove('flash'),1300)}});
 
 /* Busca los datos en datos/equipos.json y, si no está, en equipos.json en la raíz */
