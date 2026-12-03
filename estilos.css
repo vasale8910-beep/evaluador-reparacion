@@ -267,3 +267,11 @@ body.app .canvas{margin:0 auto}
   *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
 }
 
+
+/* Selector de cantidad a reemplazar */
+.qstep{display:inline-flex;align-items:center;gap:6px;vertical-align:middle;white-space:nowrap}
+.qstep button{width:28px;height:28px;border-radius:50%;border:1.5px solid var(--bad);background:transparent;color:var(--bad);font-weight:700;font-size:16px;line-height:1;cursor:pointer;padding:0}
+.qstep button:disabled{opacity:.3;cursor:default}
+.qstep b{min-width:18px;text-align:center;font-size:14px;color:inherit}
+.bub-q{display:flex;align-items:center;gap:8px;font-size:13px;margin:6px 0 4px}
+.qline{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted);margin-top:4px}
