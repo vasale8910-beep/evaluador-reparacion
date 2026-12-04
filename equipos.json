@@ -1,5 +1,5 @@
 {
- "actualizado": "2026-12-03",
+ "actualizado": "2026-12-04",
  "historialURL": "https://script.google.com/macros/s/AKfycbxdxpHu8n9O-0EJgugpBS6oRIgnm77IF5H-29pe1z8pz5vA6E5AU5FDK0a-3nojVwPn4g/exec",
  "organizaciones": [
   "02 - Mina Silencio",
@@ -992,8 +992,8 @@
      "cantidad": 1,
      "cantidadPorModelo": null,
      "precio": 25258.42,
-     "x": 53.45,
-     "y": 46.04
+     "x": 53.52,
+     "y": 44.33
     },
     {
      "id": "tb0lrtlp",
@@ -1014,8 +1014,8 @@
      "cantidad": 1,
      "cantidadPorModelo": null,
      "precio": 5655.01,
-     "x": 64.13,
-     "y": 41.75
+     "x": 64.43,
+     "y": 42.3
     },
     {
      "id": "6y9hn4m2",
@@ -1300,8 +1300,8 @@
      "cantidad": 1,
      "cantidadPorModelo": null,
      "precio": 9919.28,
-     "x": 68.08,
-     "y": 31.92
+     "x": 68.09,
+     "y": 30.55
     },
     {
      "id": "njejufht",
@@ -1333,8 +1333,8 @@
      "cantidad": 1,
      "cantidadPorModelo": null,
      "precio": 2390.72,
-     "x": 68.07,
-     "y": 30.11
+     "x": 67.19,
+     "y": 31.79
     },
     {
      "id": "1x9jnixb",
@@ -1588,6 +1588,127 @@
      "precio": 14916,
      "x": 70.86,
      "y": 24.74
+    },
+    {
+     "id": "y62wlsss",
+     "plano": "81",
+     "nombre": "TUERCA RNP RN-FL7-99 S83140 No9 [RN-S83FX][ROP1]",
+     "codigo": "1601000064",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 39260,
+     "x": 20.53,
+     "y": 10.85
+    },
+    {
+     "id": "6wdve49g",
+     "plano": "82",
+     "nombre": "RESORTE RNP RN-FL5-97 S83139 No8 [RN-S83FX][ROP1]",
+     "codigo": "1601000063",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 43785,
+     "x": 17.27,
+     "y": 5.42
+    },
+    {
+     "id": "zlutmcj4",
+     "plano": "84",
+     "nombre": "PIVOTE RNP RN-FL7-90/83133 No1 [RN-S83FX][ROP1]",
+     "codigo": "1601000057",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 462027,
+     "x": 14.08,
+     "y": 10.9
+    },
+    {
+     "id": "0c93gjvo",
+     "plano": "85",
+     "nombre": "O-RING RNP RN-OR11 No2 [RN-S83FX][ROP1]",
+     "codigo": "1601000058",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 2248,
+     "x": 20.64,
+     "y": 14.54
+    },
+    {
+     "id": "zk2octap",
+     "plano": "86",
+     "nombre": "EJE PIVOTE RNP RN-FL7-91A S83135 No3 [RN-S83FX][ROP1]",
+     "codigo": "1601000059",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 297287,
+     "x": 9.8,
+     "y": 20.63
+    },
+    {
+     "id": "a6fbyks6",
+     "plano": "87",
+     "nombre": "PIN RNP RN-FL7-200/2061318 No4 [RN-S83FX][ROP2]",
+     "codigo": "1601000060",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 5540,
+     "x": 11.86,
+     "y": 28.51
+    },
+    {
+     "id": "ey63ic2o",
+     "plano": "89",
+     "nombre": "TUERCA RNP RN-NH-108/1051134/83137 No6 [RN-S83FX][ROP1]",
+     "codigo": "1601000061",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 22124,
+     "x": 10.8,
+     "y": 51.54
+    },
+    {
+     "id": "jq3sy6op",
+     "plano": "88",
+     "nombre": "ARANDELA RNP RN-S58F-35W S83138 / RN-WF12 No7 [RN-S83FX][ROP1]",
+     "codigo": "1601000062",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 5996,
+     "x": 12.58,
+     "y": 48.79
+    },
+    {
+     "id": "dehlmbry",
+     "plano": "83",
+     "nombre": "CONO RNP RN-FL7-201 S83141 No10 [RN-S83FX][ROP1]",
+     "codigo": "1601000065",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 58510,
+     "x": 15.97,
+     "y": 8.15
+    },
+    {
+     "id": "kk5zvhmz",
+     "plano": "74",
+     "nombre": "O-RING RNP RN-OR-21 No5 No74 [RN-S83FX][ROP1]",
+     "codigo": "1601000050",
+     "cantidad": 2,
+     "cantidadPorModelo": null,
+     "precio": 2265,
+     "x": 11.91,
+     "y": 16.69
+    },
+    {
+     "id": "hn0z9pf3",
+     "plano": "PIVOTE CPLTO",
+     "nombre": "PIVOTE CPLTO RNP RN-FL7-91X [RN-S83FX][ROP2]",
+     "codigo": "1601000117",
+     "cantidad": 1,
+     "cantidadPorModelo": null,
+     "precio": 506981,
+     "x": 12.64,
+     "y": 13.32
     }
    ]
   },
